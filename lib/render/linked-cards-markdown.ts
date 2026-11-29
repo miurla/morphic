@@ -1,6 +1,6 @@
 import { createPartialSpecParser } from './parse-spec-block'
 
-const FENCE_BODY = /^```spec\s*\n([\s\S]*?)```$/
+const FENCE_BODY = /^```spec[^\S\n]*\n([\s\S]*?)```$/
 
 export type SpecElement = {
   type: string
