@@ -128,3 +128,33 @@ describe('stripSpecBlocks with linked cards', () => {
     expect(result).toContain('Closing.')
   })
 })
+
+describe('linkedCardsFenceToMarkdown on an unclosed fence', () => {
+  // Same shape as above: newlines after the fence opener and no closing
+  // fence. The old `\s*\n` prefix made this quadratic in the newline count.
+  function perCharWork(n: number): number {
+    const input = `\`\`\`spec${'\n'.repeat(n)}"Card"`
+    const reps = Math.ceil(200_000 / n)
+    let best = Infinity
+    for (let sample = 0; sample < 5; sample++) {
+      const start = performance.now()
+      for (let i = 0; i < reps; i++) linkedCardsFenceToMarkdown(input)
+      best = Math.min(best, performance.now() - start)
+    }
+    return best
+  }
+
+  test('scales linearly with the newlines after the fence', () => {
+    perCharWork(2_000)
+    const small = perCharWork(2_000)
+    const large = perCharWork(20_000)
+    expect(large / Math.max(small, 0.05)).toBeLessThan(5)
+  })
+
+  test('still accepts trailing spaces after the fence opener', () => {
+    const fence = ['```spec  ', CARDS_SOURCE, '```'].join('\n')
+    expect(linkedCardsFenceToMarkdown(fence)).toBe(
+      linkedCardsFenceToMarkdown(CARDS_FENCE)
+    )
+  })
+})

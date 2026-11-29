@@ -50,3 +50,28 @@ describe('summarizeGenui', () => {
     })
   })
 })
+
+describe('summarizeGenui on an unclosed fence', () => {
+  // A fence that never closes, after a run of newlines, made the old
+  // `\s*\n` prefix try every split of that run: quadratic in its length.
+  // Both sizes do the same total characters of work, so a linear scan gives
+  // a ratio near 1 while the quadratic regex gives ~10.
+  function perCharWork(n: number): number {
+    const input = `\`\`\`spec${'\n'.repeat(n)}x`
+    const reps = Math.ceil(200_000 / n)
+    let best = Infinity
+    for (let sample = 0; sample < 5; sample++) {
+      const start = performance.now()
+      for (let i = 0; i < reps; i++) summarizeGenui(input)
+      best = Math.min(best, performance.now() - start)
+    }
+    return best
+  }
+
+  it('scales linearly with the newlines after the fence', () => {
+    perCharWork(2_000)
+    const small = perCharWork(2_000)
+    const large = perCharWork(20_000)
+    expect(large / Math.max(small, 0.05)).toBeLessThan(5)
+  })
+})

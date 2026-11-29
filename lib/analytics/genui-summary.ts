@@ -1,6 +1,6 @@
 import { parseSpecBlock } from '@/lib/render/parse-spec-block'
 
-const SPEC_FENCE = /```spec\s*\n([\s\S]*?)```/g
+const SPEC_FENCE = /```spec[^\S\n]*\n([\s\S]*?)```/g
 
 export interface GenuiSummary {
   /** Number of spec fences in the message. */
