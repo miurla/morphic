@@ -3,8 +3,10 @@ import type { UIMessage } from 'ai'
 import { sliceWithoutSplittingSurrogatePair } from './slice-without-splitting-surrogate-pair'
 
 const DEFAULT_ANSWER_TEXT_LIMIT = 12_000
+/* eslint-disable secure-coding/no-redos-vulnerable-regex -- quadratic on "[1" + spaces; fixed in a follow-up PR */
 const INCOMPLETE_CITATION_PATTERN =
   /(?:\[\s*\d+(?:\s*\]?(?:\s*\(\s*(?:#[^)]*)?)?)?|\[[^\]\r\n]+\]\(\s*[^)\r\n]*)$/
+/* eslint-enable secure-coding/no-redos-vulnerable-regex */
 const OMITTED_ANSWER_PLACEHOLDER =
   '[Earlier answer text omitted from replay. The full answer remains visible in the conversation.]'
 

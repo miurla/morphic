@@ -86,18 +86,5 @@ export default defineConfig([
       'vercel-ai-security/require-rag-content-validation': 'error'
     }
   },
-  {
-    // Reported on main before this rule was enabled. cap-historical-answer-text.ts:
-    // INCOMPLETE_CITATION_PATTERN is quadratic (40k chars of "[1" + spaces takes ~0.8s),
-    // to be fixed in its own PR. draft.ts:258: a false positive, since `.+$` always
-    // matches, so `[ \t]+` and `.+` never backtrack against each other.
-    files: [
-      'lib/streaming/helpers/cap-historical-answer-text.ts',
-      'lib/draft/draft.ts'
-    ],
-    rules: {
-      'secure-coding/no-redos-vulnerable-regex': 'off'
-    }
-  },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts'])
 ])
