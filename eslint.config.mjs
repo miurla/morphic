@@ -56,6 +56,7 @@ export default defineConfig([
       'secure-coding/no-fail-open-auth': 'error',
       'secure-coding/no-homoglyph-identifiers': 'error',
       'secure-coding/no-unsafe-regex-construction': 'error',
+      'secure-coding/no-redos-vulnerable-regex': 'error',
       'secure-coding/no-unsafe-deserialization': 'error',
       'secure-coding/no-missing-authentication': 'error',
       'secure-coding/no-privilege-escalation': 'error',
@@ -83,6 +84,19 @@ export default defineConfig([
       'vercel-ai-security/no-hardcoded-api-keys': 'error',
       'vercel-ai-security/require-output-filtering': 'error',
       'vercel-ai-security/require-rag-content-validation': 'error'
+    }
+  },
+  {
+    // Reported on main before this rule was enabled. cap-historical-answer-text.ts:
+    // INCOMPLETE_CITATION_PATTERN is quadratic (40k chars of "[1" + spaces takes ~0.8s),
+    // to be fixed in its own PR. draft.ts:258: a false positive, since `.+$` always
+    // matches, so `[ \t]+` and `.+` never backtrack against each other.
+    files: [
+      'lib/streaming/helpers/cap-historical-answer-text.ts',
+      'lib/draft/draft.ts'
+    ],
+    rules: {
+      'secure-coding/no-redos-vulnerable-regex': 'off'
     }
   },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts'])
