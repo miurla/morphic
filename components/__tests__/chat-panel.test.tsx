@@ -1,8 +1,14 @@
 import React from 'react'
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { SHORTCUT_EVENTS } from '@/lib/keyboard-shortcuts'
 import type { UploadedFile } from '@/lib/types'
@@ -458,6 +464,101 @@ describe('ChatPanel', () => {
       expect(toast.error).toHaveBeenCalledWith(
         'You can attach up to 3 files per message.'
       )
+    })
+  })
+
+  describe('Enter on an on-screen keyboard', () => {
+    // jsdom has no matchMedia, so the other tests run with a fine pointer.
+    const setCoarsePointer = (coarse: boolean) =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: coarse && query === '(pointer: coarse)',
+        // The layout breakpoint listens for changes on its own query.
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }))
+
+    function renderComposer(input: string) {
+      const handleSubmit = vi.fn((event: React.FormEvent) => {
+        event.preventDefault()
+      })
+      render(
+        <ChatPanel
+          chatId="chat"
+          input={input}
+          handleInputChange={vi.fn()}
+          handleSubmit={handleSubmit}
+          status="ready"
+          messages={[]}
+          setMessages={vi.fn()}
+          stop={vi.fn()}
+          append={vi.fn()}
+          showScrollToBottomButton={false}
+          scrollContainerRef={React.createRef<HTMLDivElement>()}
+          uploadedFiles={[]}
+          setUploadedFiles={vi.fn()}
+          quotedContexts={[]}
+          setQuotedContexts={vi.fn()}
+          noteContexts={[]}
+          setNoteContexts={vi.fn()}
+        />
+      )
+      return handleSubmit
+    }
+
+    // Returns whether the key was cancelled: an uncancelled Enter is what
+    // lets the browser insert the new line.
+    function pressEnter(init: KeyboardEventInit = {}) {
+      const textarea = screen.getByRole('textbox')
+      const event = createEvent.keyDown(textarea, { key: 'Enter', ...init })
+      fireEvent(textarea, event)
+      return event.defaultPrevented
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    test('Enter inserts a new line instead of submitting', () => {
+      setCoarsePointer(true)
+      const handleSubmit = renderComposer('first line')
+
+      expect(pressEnter()).toBe(false)
+      expect(handleSubmit).not.toHaveBeenCalled()
+    })
+
+    test('the Send button submits', () => {
+      setCoarsePointer(true)
+      const handleSubmit = renderComposer('first line')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      expect(handleSubmit).toHaveBeenCalledOnce()
+    })
+
+    test('Enter on an empty composer still does nothing', () => {
+      setCoarsePointer(true)
+      const handleSubmit = renderComposer('')
+
+      expect(pressEnter()).toBe(true)
+      expect(handleSubmit).not.toHaveBeenCalled()
+    })
+
+    test.each([true, false])(
+      'Shift+Enter never submits (coarse pointer: %s)',
+      coarse => {
+        setCoarsePointer(coarse)
+        const handleSubmit = renderComposer('first line')
+
+        expect(pressEnter({ shiftKey: true })).toBe(false)
+        expect(handleSubmit).not.toHaveBeenCalled()
+      }
+    )
+
+    test('Enter still submits with a mouse or trackpad as the pointer', () => {
+      setCoarsePointer(false)
+      const handleSubmit = renderComposer('first line')
+
+      expect(pressEnter()).toBe(true)
+      expect(handleSubmit).toHaveBeenCalledOnce()
     })
   })
 })
