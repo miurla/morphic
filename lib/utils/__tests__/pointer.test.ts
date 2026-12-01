@@ -31,14 +31,14 @@ describe('hasCoarsePointer', () => {
   })
 
   it('is read on each call', () => {
-    let coarse = false
+    let coarse = true
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: coarse && query === '(pointer: coarse)'
     }))
 
-    expect(hasCoarsePointer()).toBe(false)
-    // A tablet pairs a mouse.
-    coarse = true
     expect(hasCoarsePointer()).toBe(true)
+    // The browser comes to report a fine pointer as the primary one.
+    coarse = false
+    expect(hasCoarsePointer()).toBe(false)
   })
 })

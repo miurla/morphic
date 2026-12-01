@@ -6,8 +6,7 @@ const COARSE_POINTER_QUERY = '(pointer: coarse)'
  * keyboard, whose return key is its only Enter and comes with no Shift to
  * hold. A touch laptop keeps a fine primary pointer.
  *
- * Read on each call, so that a tablet which later pairs a mouse picks up the
- * desktop behaviour.
+ * Read on each call, so that it follows a change of primary pointer.
  */
 export function hasCoarsePointer(): boolean {
   return (
