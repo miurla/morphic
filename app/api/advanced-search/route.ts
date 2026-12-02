@@ -295,6 +295,7 @@ async function advancedSearchXNGSearch(
       images: imageResults
         .map((result: SearXNGResult) => {
           const imgSrc = result.img_src || ''
+          if (imgSrc.startsWith('//')) return `${url.protocol}${imgSrc}`
           return imgSrc.startsWith('http') ? imgSrc : `${apiUrl}${imgSrc}`
         })
         .filter(Boolean),
