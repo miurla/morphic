@@ -72,6 +72,25 @@ describe('proxy', () => {
     expect(updateSession).toHaveBeenCalledTimes(1)
   })
 
+  it('serves the web app manifest without a session', async () => {
+    process.env.AUTH_PROVIDER = 'better-auth'
+    // Chrome fetches the manifest without cookies. No session is found, and
+    // the session check answers with a redirect to the login page.
+    const handleSession = vi
+      .spyOn(betterAuthProvider, 'handleSession')
+      .mockResolvedValue(
+        NextResponse.redirect('http://localhost:3000/auth/login')
+      )
+
+    const response = await proxy(
+      new NextRequest('http://localhost:3000/manifest.webmanifest')
+    )
+
+    expect(handleSession).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('location')).toBeNull()
+  })
+
   describe('PostHog relay', () => {
     it('rewrites API paths straight to PostHog without credentials', async () => {
       const request = new NextRequest('http://localhost:3000/relay/e/?ip=0', {

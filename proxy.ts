@@ -42,6 +42,13 @@ export async function proxy(request: NextRequest) {
     return relay
   }
 
+  // The web app manifest is public: it holds nothing beyond the app's name
+  // and icons, and Chrome fetches it without cookies, so a session check
+  // would turn away even a signed-in user.
+  if (request.nextUrl.pathname === '/manifest.webmanifest') {
+    return NextResponse.next()
+  }
+
   // Get the protocol from X-Forwarded-Proto header or request protocol
   const protocol =
     request.headers.get('x-forwarded-proto') || request.nextUrl.protocol
