@@ -47,6 +47,7 @@ import {
 } from '@/lib/utils/cookies'
 import { faviconUrl } from '@/lib/utils/favicon'
 import { stripMarkdownText } from '@/lib/utils/markdown'
+import { hasCoarsePointer } from '@/lib/utils/pointer'
 
 import { useArtifact } from './artifact/artifact-context'
 import { useLibrary } from './library/library-context'
@@ -829,6 +830,12 @@ export function ChatPanel({
                   e.preventDefault()
                   return
                 }
+                // An on-screen keyboard has no Shift to hold, and its return
+                // key promises a new line: leave the key to the textarea. The
+                // send button submits.
+                if (hasCoarsePointer()) {
+                  return
+                }
                 e.preventDefault()
                 const textarea = e.target as HTMLTextAreaElement
                 textarea.form?.requestSubmit()
@@ -954,6 +961,7 @@ export function ChatPanel({
                   !hasAvailableModels
                 }
                 onClick={isLoading ? stop : undefined}
+                aria-label={isLoading ? 'Stop' : 'Send'}
                 title={
                   hasAvailableModels
                     ? undefined
