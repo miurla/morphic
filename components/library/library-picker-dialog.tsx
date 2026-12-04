@@ -38,13 +38,13 @@ const SERVER_SEARCH_MIN_CHARS = 2
 function filterCachedNotes(notes: Note[], query: string) {
   const normalizedQuery = query.toLowerCase()
   return notes
-    .filter(note => {
-      const title = stripMarkdownText(note.title).toLowerCase()
-      const content = stripMarkdownText(note.content).toLowerCase()
-      return (
-        title.includes(normalizedQuery) || content.includes(normalizedQuery)
+    .filter(note =>
+      [note.title, note.content].some(
+        value =>
+          value.toLowerCase().includes(normalizedQuery) ||
+          stripMarkdownText(value).toLowerCase().includes(normalizedQuery)
       )
-    })
+    )
     .slice(0, 12)
 }
 
@@ -270,7 +270,12 @@ export function LibraryPickerDialog({
   }
 
   return (
-    <CommandDialog modal={false} open={open} onOpenChange={handleOpenChange}>
+    <CommandDialog
+      modal={false}
+      open={open}
+      onOpenChange={handleOpenChange}
+      shouldFilter={false}
+    >
       <div className="flex items-center gap-1 border-b px-3 py-2">
         {(['all', 'notes', 'files'] as const).map(value => (
           <Button
