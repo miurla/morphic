@@ -10,7 +10,7 @@ interface GenerateChatTitleParams {
 }
 
 // A title is a single line of at most this many characters. The fallback title
-// is the start of the user's message, cut at the same length.
+// is the start of the user's message, on one line and cut at the same length.
 const MAX_TITLE_LENGTH = 75
 const DEFAULT_TITLE = 'New Chat'
 
@@ -35,8 +35,14 @@ function getTitleProviderOptions(modelId: string) {
 }
 
 function getFallbackTitle(userMessageContent: string): string {
+  // One line, as the sidebar shows it: a title search for the visible phrase
+  // has to find a message that was written over several lines.
   return (
-    userMessageContent.substring(0, MAX_TITLE_LENGTH).trim() || DEFAULT_TITLE
+    userMessageContent
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, MAX_TITLE_LENGTH)
+      .trim() || DEFAULT_TITLE
   )
 }
 

@@ -116,6 +116,14 @@ describe('generateChatTitle', () => {
     await expect(generateTitle('y'.repeat(100))).resolves.toBe('y'.repeat(75))
   })
 
+  it('uses one line of a multi-line message as the fallback title', async () => {
+    mockReply('First line of the answer\n\nSecond line of the answer')
+
+    await expect(
+      generateTitle('Plan a trip\nto Kyoto\nin spring')
+    ).resolves.toBe('Plan a trip to Kyoto in spring')
+  })
+
   it('does not call the model when the message has no text', async () => {
     await expect(generateTitle(' \n ')).resolves.toBe('New Chat')
 
