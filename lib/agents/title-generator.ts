@@ -9,6 +9,19 @@ interface GenerateChatTitleParams {
   abortSignal?: AbortSignal
 }
 
+// A title is a single line of at most this many characters. The fallback title
+// is the start of the user's message, on one line and cut at the same length.
+const MAX_TITLE_LENGTH = 75
+const DEFAULT_TITLE = 'New Chat'
+
+// The request is stated in the prompt as well as in the system message. Sent
+// on its own, the user's message gets answered by a model that pays no
+// attention to the system message, and carried out when it is an instruction.
+// The language is named so that the instruction being in English does not make
+// the title English for a chat in another language.
+const TITLE_REQUEST =
+  'Create a short title for a chat that begins with the following message. Reply with the title only, in the same language as the message.'
+
 function getTitleProviderOptions(modelId: string) {
   if (modelId === 'openai:gpt-5.6-luna' || modelId === 'openai:gpt-6-luna') {
     return {
@@ -19,6 +32,37 @@ function getTitleProviderOptions(modelId: string) {
   }
 
   return undefined
+}
+
+function getFallbackTitle(userMessageContent: string): string {
+  // One line, as the sidebar shows it: a title search for the visible phrase
+  // has to find a message that was written over several lines.
+  return (
+    userMessageContent
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, MAX_TITLE_LENGTH)
+      .trim() || DEFAULT_TITLE
+  )
+}
+
+/**
+ * Reduces the model's reply to a title, or returns null when the reply is not
+ * one. A model that answers the user's message instead of titling the chat
+ * writes several lines, or one line longer than any title.
+ */
+function getReplyTitle(generatedTitle: string): string | null {
+  // Remove any surrounding quotes that the model might have added
+  const title = generatedTitle
+    .trim()
+    .replace(/^[\"']|[\"']$/g, '')
+    .trim()
+
+  if (!title || title.length > MAX_TITLE_LENGTH || /[\r\n]/.test(title)) {
+    return null
+  }
+
+  return title
 }
 
 /**
@@ -32,8 +76,13 @@ export async function generateChatTitle({
   modelId,
   abortSignal
 }: GenerateChatTitleParams): Promise<string> {
-  // Fallback title uses the first 75 characters of the message or a default string.
-  const fallbackTitle = userMessageContent.substring(0, 75).trim() || 'New Chat'
+  const fallbackTitle = getFallbackTitle(userMessageContent)
+
+  // A message with no text, such as an attachment on its own, has nothing to
+  // title. Sent to the model as an empty prompt, it only draws a question.
+  if (!userMessageContent.trim()) {
+    return fallbackTitle
+  }
 
   try {
     const systemPrompt = `System: You are an AI assistant specialized in creating very short, concise, and informative titles for chat conversations based on the user's first message. The title should ideally be 3-5 words long, and no more than 10 words. Only output the title itself, with no prefixes, labels, or quotation marks.`
@@ -41,7 +90,7 @@ export async function generateChatTitle({
     const { text: generatedTitle } = await generateText({
       model: getModel(modelId),
       instructions: systemPrompt,
-      prompt: userMessageContent,
+      prompt: `${TITLE_REQUEST}\n\n<message>\n${userMessageContent}\n</message>`,
       abortSignal,
       providerOptions: getTitleProviderOptions(modelId),
       runtimeContext: {
@@ -61,16 +110,15 @@ export async function generateChatTitle({
       }
     })
 
-    const cleanedTitle = generatedTitle.trim()
+    const title = getReplyTitle(generatedTitle)
 
-    // If the model returns an empty string, use the fallback.
-    if (!cleanedTitle) {
-      console.warn('LLM generated an empty title, using fallback.')
+    // An empty reply, or one that answers the message, is not a title.
+    if (!title) {
+      console.warn('LLM reply is not a usable title, using fallback.')
       return fallbackTitle
     }
 
-    // Remove any surrounding quotes that the model might have added
-    return cleanedTitle.replace(/^[\"']|[\"']$/g, '')
+    return title
   } catch (error) {
     if (
       error instanceof Error &&
