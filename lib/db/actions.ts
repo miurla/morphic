@@ -670,7 +670,9 @@ export async function searchNotes(
       .where(
         and(
           eq(notes.userId, userId),
-          trimmed ? ilike(notes.title, `%${trimmed}%`) : undefined
+          trimmed
+            ? ilike(notes.title, `%${escapeLikePattern(trimmed)}%`)
+            : undefined
         )
       )
       .orderBy(desc(notes.updatedAt), desc(notes.id))
@@ -1034,7 +1036,9 @@ export async function searchLibraryFiles(
       .where(
         and(
           eq(libraryFiles.userId, userId),
-          trimmed ? ilike(libraryFiles.filename, `%${trimmed}%`) : undefined
+          trimmed
+            ? ilike(libraryFiles.filename, `%${escapeLikePattern(trimmed)}%`)
+            : undefined
         )
       )
       .orderBy(desc(libraryFiles.updatedAt), desc(libraryFiles.id))
