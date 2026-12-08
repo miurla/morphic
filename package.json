@@ -115,6 +115,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "eslint": "^9",
     "eslint-config-next": "^16.2.3",
+    "eslint-plugin-secure-coding": "^6.5.14",
     "eslint-plugin-simple-import-sort": "^12.1.1",
     "postcss": "^8",
     "prettier": "^3.6.2",

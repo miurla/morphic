@@ -1,5 +1,6 @@
 import { defineConfig, globalIgnores } from 'eslint/config'
 import nextVitals from 'eslint-config-next/core-web-vitals'
+import secureCoding from 'eslint-plugin-secure-coding'
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
 
 const importSortGroups = [
@@ -35,6 +36,13 @@ export default defineConfig([
       ],
       'simple-import-sort/exports': 'error'
     }
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    // Reported by the rule today; excluded until the pattern is reviewed.
+    ignores: ['lib/streaming/helpers/cap-historical-answer-text.ts'],
+    plugins: { 'secure-coding': secureCoding },
+    rules: { 'secure-coding/no-redos-vulnerable-regex': 'error' }
   },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts'])
 ])
