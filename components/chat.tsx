@@ -183,11 +183,12 @@ export function Chat({
   const wasRemoved = store.wasRemoved(chatId)
   if (wasRemoved && !(providedId && !query)) setChatId(generateId())
   // The sidebar does not treat a /search?q= chat as open, because the URL
-  // has no chat id, so it does not navigate away from that page.
+  // has no chat id, so it does not navigate away from that page. Replace
+  // the entry, since going back to it would submit the query again.
   const [leaveSearchPage, setLeaveSearchPage] = useState(false)
   if (wasRemoved && query && !leaveSearchPage) setLeaveSearchPage(true)
   useEffect(() => {
-    if (leaveSearchPage) router.push('/')
+    if (leaveSearchPage) router.replace('/')
   }, [leaveSearchPage, router])
   const handlersRef = useRef<ChatHandlers>({})
   useEffect(() => {
