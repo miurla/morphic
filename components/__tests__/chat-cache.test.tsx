@@ -28,12 +28,13 @@ import { deleteCookie, setCookie } from '@/lib/utils/cookies'
 import { Chat } from '../chat'
 
 const RefreshContext = createContext<(() => Promise<void>) | null>(null)
+const pushMock = vi.hoisted(() => vi.fn())
 const onFollowUpAccepted = vi.fn()
 const streamingRefs: MutableRefObject<boolean>[] = []
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/lib/analytics/genui-summary', () => ({ summarizeGenui: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }))
 vi.mock('@/lib/contexts/app-user-context', () => ({
   useAppUser: () => ({ id: 'owner' })
 }))
@@ -731,6 +732,22 @@ describe('Chat client cache', () => {
     )
     expect(screen.getByText('What would you like to know?')).toBeInTheDocument()
     expect(chatStore.get(id)).toBeUndefined()
+  })
+
+  it('leaves the search page when its query chat is deleted', async () => {
+    const view = render(<Chat id="query-chat" query="hello" />)
+    act(() => {
+      chatStore.get('query-chat')!.chat.messages = messages('hello')
+    })
+    expect(screen.getByText(/hello/)).toBeInTheDocument()
+
+    await act(async () => chatStore.remove('query-chat'))
+    view.rerender(<Chat id="query-chat" query="hello" />)
+
+    await waitFor(() =>
+      expect(screen.queryByText(/hello/)).not.toBeInTheDocument()
+    )
+    expect(pushMock).toHaveBeenCalledWith('/')
   })
 
   it('does not retain guest messages when changing conversations', () => {
