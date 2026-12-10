@@ -708,6 +708,31 @@ describe('Chat client cache', () => {
     window.history.replaceState({}, '', '/')
   })
 
+  it('starts a new chat when the sidebar deletes the homepage chat', async () => {
+    window.history.replaceState({}, '', '/')
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(finishResponse()))
+    const view = render(<Chat />)
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'hello' }
+    })
+    fireEvent.click(screen.getByText('Submit'))
+    const id = window.location.pathname.split('/').pop()!
+    await waitFor(() => expect(chatStore.get(id)!.hasServerHistory).toBe(true))
+    expect(screen.getByText(/hello/)).toBeInTheDocument()
+
+    // The sidebar removes the deleted chat and navigates to "/", which is
+    // the page already rendering this conversation.
+    await act(async () => chatStore.remove(id))
+    window.history.replaceState({}, '', '/')
+    view.rerender(<Chat />)
+
+    await waitFor(() =>
+      expect(screen.queryByText(/hello/)).not.toBeInTheDocument()
+    )
+    expect(screen.getByText('What would you like to know?')).toBeInTheDocument()
+    expect(chatStore.get(id)).toBeUndefined()
+  })
+
   it('does not retain guest messages when changing conversations', () => {
     const view = render(
       <Chat id="a" savedMessages={messages('first')} isGuest />

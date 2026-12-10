@@ -175,6 +175,11 @@ export function Chat({
     return { store, entry }
   }, [chatId, providedId, user?.id, savedMessages, isGuest, query])
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  // Deleting or clearing the open chat removes it from the store and the
+  // sidebar navigates to "/". A chat started on the home page is still
+  // rendered by that page (only the URL was pushed), so switch to a new
+  // chat; one opened by its own route is unmounted by that navigation.
+  if (!providedId && store.wasRemoved(chatId)) setChatId(generateId())
   const handlersRef = useRef<ChatHandlers>({})
   useEffect(() => {
     handlersRef.current = {
