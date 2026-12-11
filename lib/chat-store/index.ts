@@ -35,6 +35,7 @@ export class ChatStore {
   private userId: string | null = null
   private listeners = new Set<() => void>()
   private version = 0
+  private removedIds = new Set<string>()
 
   constructor(
     private maxEntries = 20,
@@ -71,10 +72,15 @@ export class ChatStore {
     return this.entries.get(id)
   }
 
+  wasRemoved(id: string) {
+    return this.removedIds.has(id)
+  }
+
   getOrCreate(
     id: string,
     options: { messages?: UIMessage[]; isNew?: boolean; isGuest?: boolean } = {}
   ) {
+    this.removedIds.delete(id)
     const existing = this.entries.get(id)
     if (existing) {
       this.entries.delete(id)
@@ -206,6 +212,7 @@ export class ChatStore {
     if (entry) entry.handlers.current = {}
     entry?.dispose()
     this.entries.delete(id)
+    this.removedIds.add(id)
     void entry?.chat.stop()
     this.emit()
   }
@@ -213,6 +220,7 @@ export class ChatStore {
     const entries = [...this.entries.values()]
     this.entries.clear()
     entries.forEach(entry => {
+      this.removedIds.add(entry.chat.id)
       entry.handlers.current = {}
       entry.dispose()
       void entry.chat.stop()

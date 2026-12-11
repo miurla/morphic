@@ -175,6 +175,21 @@ export function Chat({
     return { store, entry }
   }, [chatId, providedId, user?.id, savedMessages, isGuest, query])
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  // Deleting or clearing the open chat removes it from the store and the
+  // sidebar navigates to "/". A chat started on the home page or from
+  // /search?q= is still rendered by that page (the home page only pushes
+  // the URL), so switch to a new chat; one opened by its own route is
+  // unmounted by that navigation.
+  const wasRemoved = store.wasRemoved(chatId)
+  if (wasRemoved && !(providedId && !query)) setChatId(generateId())
+  // The sidebar does not treat a /search?q= chat as open, because the URL
+  // has no chat id, so it does not navigate away from that page. Replace
+  // the entry, since going back to it would submit the query again.
+  const [leaveSearchPage, setLeaveSearchPage] = useState(false)
+  if (wasRemoved && query && !leaveSearchPage) setLeaveSearchPage(true)
+  useEffect(() => {
+    if (leaveSearchPage) router.replace('/')
+  }, [leaveSearchPage, router])
   const handlersRef = useRef<ChatHandlers>({})
   useEffect(() => {
     handlersRef.current = {

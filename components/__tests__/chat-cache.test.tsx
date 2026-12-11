@@ -28,12 +28,13 @@ import { deleteCookie, setCookie } from '@/lib/utils/cookies'
 import { Chat } from '../chat'
 
 const RefreshContext = createContext<(() => Promise<void>) | null>(null)
+const navigateMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 const onFollowUpAccepted = vi.fn()
 const streamingRefs: MutableRefObject<boolean>[] = []
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/lib/analytics/genui-summary', () => ({ summarizeGenui: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => navigateMock }))
 vi.mock('@/lib/contexts/app-user-context', () => ({
   useAppUser: () => ({ id: 'owner' })
 }))
@@ -706,6 +707,48 @@ describe('Chat client cache', () => {
     fireEvent.click(screen.getByText('Stop'))
     expect(entry.verifiedAt).toBe(0)
     window.history.replaceState({}, '', '/')
+  })
+
+  it('starts a new chat when the sidebar deletes the homepage chat', async () => {
+    window.history.replaceState({}, '', '/')
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(finishResponse()))
+    const view = render(<Chat />)
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'hello' }
+    })
+    fireEvent.click(screen.getByText('Submit'))
+    const id = window.location.pathname.split('/').pop()!
+    await waitFor(() => expect(chatStore.get(id)!.hasServerHistory).toBe(true))
+    expect(screen.getByText(/hello/)).toBeInTheDocument()
+
+    // The sidebar removes the deleted chat and navigates to "/", which is
+    // the page already rendering this conversation.
+    await act(async () => chatStore.remove(id))
+    window.history.replaceState({}, '', '/')
+    view.rerender(<Chat />)
+
+    await waitFor(() =>
+      expect(screen.queryByText(/hello/)).not.toBeInTheDocument()
+    )
+    expect(screen.getByText('What would you like to know?')).toBeInTheDocument()
+    expect(chatStore.get(id)).toBeUndefined()
+  })
+
+  it('leaves the search page when its query chat is deleted', async () => {
+    const view = render(<Chat id="query-chat" query="hello" />)
+    act(() => {
+      chatStore.get('query-chat')!.chat.messages = messages('hello')
+    })
+    expect(screen.getByText(/hello/)).toBeInTheDocument()
+
+    await act(async () => chatStore.remove('query-chat'))
+    view.rerender(<Chat id="query-chat" query="hello" />)
+
+    await waitFor(() =>
+      expect(screen.queryByText(/hello/)).not.toBeInTheDocument()
+    )
+    expect(navigateMock.replace).toHaveBeenCalledWith('/')
+    expect(navigateMock.push).not.toHaveBeenCalled()
   })
 
   it('does not retain guest messages when changing conversations', () => {
