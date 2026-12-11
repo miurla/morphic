@@ -40,7 +40,9 @@ export default async function AdminPage() {
   ])
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    // The app layout locks the viewport for the chat, so the page scrolls
+    // itself once the invitation and member lists outgrow the screen.
+    <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-6 overflow-y-auto p-6">
       <div>
         <h1 className="text-2xl font-semibold">Instance administration</h1>
         <p className="text-sm text-muted-foreground">
