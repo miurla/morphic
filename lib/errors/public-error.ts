@@ -39,6 +39,7 @@ export type PublicErrorPayload = {
 type PublicErrorOptions = {
   status?: number
   fallbackMessage?: string
+  hasLargeAttachments?: boolean
 }
 
 type ErrorSnapshot = {
@@ -68,6 +69,8 @@ const PROVIDER_RATE_LIMIT_MESSAGE =
   'The AI service is receiving too many requests. Please try again shortly.'
 const CONTEXT_LENGTH_MESSAGE =
   'This conversation is too long for the selected model. Start a new chat or shorten your message.'
+const CONTEXT_LENGTH_ATTACHMENT_MESSAGE =
+  'These attachments are too large for the selected model. Send fewer files or include only the relevant pages.'
 const MODEL_UNAVAILABLE_MESSAGE =
   'The selected model is unavailable. Please choose another model.'
 const BAD_REQUEST_MESSAGE = 'The request could not be processed.'
@@ -153,6 +156,7 @@ const RATE_LIMIT_PATTERNS = [
 ]
 
 const CONTEXT_LENGTH_PATTERNS = [
+  /context[_\s-]?length/i,
   /context length/i,
   /context window/i,
   /maximum context/i,
@@ -457,7 +461,10 @@ function isToolFailurePayload(message: string, code: PublicErrorCode): boolean {
  * provenance reason as `isToolFailurePayload`.
  */
 function isOwnPublicPayload(message: string, code: PublicErrorCode): boolean {
-  return OWN_PUBLIC_MESSAGES[code] === message
+  return (
+    OWN_PUBLIC_MESSAGES[code] === message ||
+    (code === 'context_length' && message === CONTEXT_LENGTH_ATTACHMENT_MESSAGE)
+  )
 }
 
 function isIntentionalPublicPayload(
@@ -554,6 +561,10 @@ export function toPublicErrorPayload(
     { ...snapshot, statusCode: snapshot.statusCode ?? options.status },
     options.fallbackMessage
   )
+
+  if (classification.code === 'context_length' && options.hasLargeAttachments) {
+    classification.error = CONTEXT_LENGTH_ATTACHMENT_MESSAGE
+  }
 
   return {
     error: classification.error,

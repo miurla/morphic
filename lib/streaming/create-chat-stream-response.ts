@@ -463,7 +463,16 @@ export async function createChatStreamResponse(
           hasStreamError = true
           logAPICallErrorDiagnostics(error)
           console.error('Stream response error:', error)
-          return serializePublicError(error)
+          const latestUserMessage = modelMessages.findLast(
+            modelMessage => modelMessage.role === 'user'
+          )
+          const hasLargeAttachments =
+            Array.isArray(latestUserMessage?.content) &&
+            latestUserMessage.content.some(
+              part =>
+                part.type === 'file' && part.mediaType === 'application/pdf'
+            )
+          return serializePublicError(error, { hasLargeAttachments })
         },
         consumeSseStream: consumeStream
       })

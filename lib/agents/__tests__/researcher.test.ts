@@ -49,7 +49,11 @@ vi.mock('../prompts/search-mode-prompts', () => ({
   QUICK_MODE_PROMPT: 'Quick prompt'
 }))
 
-import { createResearcher } from '../researcher'
+import {
+  createResearcher,
+  RESEARCH_STEP_TOKEN_RESERVE,
+  shouldDisableResearchTools
+} from '../researcher'
 
 function createModel(
   providerId: string,
@@ -163,6 +167,25 @@ describe('createResearcher', () => {
 
     expect(mocks.agentOptions?.instructions).toMatch(
       /^Quick prompt\nCurrent date: /
+    )
+  })
+
+  it('disables research tools when measured usage leaves less than one step of reserve', () => {
+    expect(shouldDisableResearchTools(5_905, 10_000)).toBe(true)
+    expect(shouldDisableResearchTools(5_904, 10_000)).toBe(false)
+    expect(shouldDisableResearchTools(undefined, 10_000)).toBe(false)
+    expect(RESEARCH_STEP_TOKEN_RESERVE).toBe(4096)
+  })
+
+  it('removes tools on the next step when measured usage is near the input limit', () => {
+    createResearcher({ model: 'openai:model-id' })
+
+    const prepareStep = mocks.agentOptions?.prepareStep
+    expect(
+      prepareStep({ steps: [{ usage: { inputTokens: 12_289 } }] })
+    ).toEqual({ activeTools: [] })
+    expect(prepareStep({ steps: [{ usage: { inputTokens: 12_288 } }] })).toBe(
+      undefined
     )
   })
 })
