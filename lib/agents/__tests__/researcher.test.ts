@@ -177,15 +177,41 @@ describe('createResearcher', () => {
     expect(RESEARCH_STEP_TOKEN_RESERVE).toBe(4096)
   })
 
-  it('removes tools on the next step when measured usage is near the input limit', () => {
-    createResearcher({ model: 'openai:model-id' })
+  it('disables tool calls near the input limit while retaining their definitions', () => {
+    createResearcher({
+      model: 'openai:gpt-4o-mini',
+      modelConfig: { ...createModel('openai'), id: 'gpt-4o-mini' }
+    })
 
     const prepareStep = mocks.agentOptions?.prepareStep
     expect(
-      prepareStep({ steps: [{ usage: { inputTokens: 12_289 } }] })
-    ).toEqual({ activeTools: [] })
-    expect(prepareStep({ steps: [{ usage: { inputTokens: 12_288 } }] })).toBe(
+      prepareStep({ steps: [{ usage: { inputTokens: 94_721 } }] })
+    ).toEqual({ toolChoice: 'none' })
+    expect(prepareStep({ steps: [{ usage: { inputTokens: 94_720 } }] })).toBe(
       undefined
     )
+  })
+
+  it('does not disable tools when the configured model has no known limit', () => {
+    createResearcher({
+      model: 'custom:unknown-model',
+      modelConfig: { ...createModel('openai-compatible'), id: 'unknown-model' }
+    })
+
+    expect(
+      mocks.agentOptions?.prepareStep({
+        steps: [{ usage: { inputTokens: 100_000 } }]
+      })
+    ).toBeUndefined()
+  })
+
+  it('does not assume a limit when model configuration is missing', () => {
+    createResearcher({ model: 'custom:unknown-model' })
+
+    expect(
+      mocks.agentOptions?.prepareStep({
+        steps: [{ usage: { inputTokens: 100_000 } }]
+      })
+    ).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import { Model } from '@/lib/types/models'
 
 import {
   countTextTokens,
+  getKnownMaxAllowedTokens,
   getMaxAllowedTokens,
   shouldTruncateMessages,
   truncateMessages
@@ -59,6 +60,16 @@ describe('context-window', () => {
       const maxTokens = getMaxAllowedTokens(unknownModel)
       // Expected: (16384 - 4096) - (16384 * 0.1) = 12288 - 1638.4 = 10649.6 -> 10650
       expect(maxTokens).toBe(10650)
+    })
+
+    test('does not report a known limit for models absent from the snapshot', () => {
+      expect(
+        getKnownMaxAllowedTokens({ ...mockModel, id: 'unknown-model' })
+      ).toBeUndefined()
+    })
+
+    test('reports the configured limit for models present in the snapshot', () => {
+      expect(getKnownMaxAllowedTokens(mockModel)).toBe(98816)
     })
 
     test('ensures minimum viable token count', () => {

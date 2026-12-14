@@ -14,7 +14,7 @@ import { createSearchTool } from '../tools/search'
 import { createTodoTools } from '../tools/todo'
 import { SearchMode } from '../types/search'
 import { createCitationLabelAllocator } from '../utils/citation'
-import { getMaxAllowedTokens } from '../utils/context-window'
+import { getKnownMaxAllowedTokens } from '../utils/context-window'
 import { getModel } from '../utils/registry'
 import { isTracingEnabled } from '../utils/telemetry'
 
@@ -72,15 +72,13 @@ function wrapSearchToolForQuickMode<
       } else {
         // Fallback for non-streaming (shouldn't happen with new implementation)
         const finalResult = await result
-        yield (
-          finalResult || {
-            state: 'complete' as const,
-            results: [],
-            images: [],
-            query: params.query,
-            number_of_results: 0
-          }
-        )
+        yield finalResult || {
+          state: 'complete' as const,
+          results: [],
+          images: [],
+          query: params.query,
+          number_of_results: 0
+        }
       }
     }
   }) as T
@@ -189,13 +187,17 @@ export function createResearcher({
       prepareStep: ({ steps }) => {
         const inputTokens = steps.at(-1)?.usage.inputTokens
         const maxInputTokens = modelConfig
-          ? getMaxAllowedTokens(modelConfig)
-          : 16_384
+          ? getKnownMaxAllowedTokens(modelConfig)
+          : undefined
 
-        if (shouldDisableResearchTools(inputTokens, maxInputTokens)) {
+        if (
+          maxInputTokens !== undefined &&
+          shouldDisableResearchTools(inputTokens, maxInputTokens)
+        ) {
           // Keep the model available to answer with gathered research, but
-          // prevent another tool result from pushing the prompt over its limit.
-          return { activeTools: [] }
+          // retain tool definitions for prompt-cache reuse while preventing a
+          // new tool result from pushing the prompt over its known limit.
+          return { toolChoice: 'none' }
         }
         return undefined
       },

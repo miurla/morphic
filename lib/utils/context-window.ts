@@ -133,6 +133,26 @@ export function getMaxAllowedTokens(model: Model): number {
   const { contextWindow, inputTokens, outputTokens } =
     getModelContextInfo(model)
 
+  return calculateMaxAllowedTokens(contextWindow, inputTokens, outputTokens)
+}
+
+/** Return an input budget only when the model has explicit snapshot metadata. */
+export function getKnownMaxAllowedTokens(model: Model): number | undefined {
+  const metadata = findSnapshotModel(model)
+  if (!metadata) return undefined
+
+  return calculateMaxAllowedTokens(
+    metadata.context,
+    metadata.input,
+    metadata.output
+  )
+}
+
+function calculateMaxAllowedTokens(
+  contextWindow: number,
+  inputTokens: number | undefined,
+  outputTokens: number
+): number {
   // Calculate available tokens for input
   const reservedOutputTokens = Math.min(
     outputTokens,
