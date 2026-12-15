@@ -86,7 +86,7 @@
     "js-tiktoken": "^1.0.20",
     "jsdom": "^26.1.0",
     "katex": "^0.18.2",
-    "next": "^16.2.6",
+    "next": "^16.4.6",
     "node-html-parser": "^6.1.13",
     "nodemailer": "^10.0.15",
     "postgres": "^3.4.5",
