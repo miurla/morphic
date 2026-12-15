@@ -212,6 +212,26 @@ describe('public error mapping', () => {
     expect(payload.error).not.toContain('144000')
   })
 
+  it('gives attachment-specific guidance for context length errors', () => {
+    const providerError = new Error('context_length_exceeded')
+    const payload = toPublicErrorPayload(providerError, {
+      hasLargeAttachments: true
+    })
+
+    expect(payload).toMatchObject({
+      code: 'context_length',
+      error:
+        'These attachments are too large for the selected model. Send fewer files or include only the relevant pages.'
+    })
+    expect(
+      toPublicErrorPayload(
+        serializePublicError(providerError, {
+          hasLargeAttachments: true
+        })
+      )
+    ).toMatchObject(payload)
+  })
+
   it('maps malformed 400 request messages to actionable copy', () => {
     const error = Object.assign(
       new Error(
