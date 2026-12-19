@@ -191,12 +191,11 @@ export function createResearcher({
           : undefined
 
         if (
-          maxInputTokens !== undefined &&
-          shouldDisableResearchTools(inputTokens, maxInputTokens)
+          steps.length >= maxSteps - 1 ||
+          (maxInputTokens !== undefined &&
+            shouldDisableResearchTools(inputTokens, maxInputTokens))
         ) {
-          // Keep the model available to answer with gathered research, but
-          // retain tool definitions for prompt-cache reuse while preventing a
-          // new tool result from pushing the prompt over its known limit.
+          // Reserve room to answer while retaining tool definitions for caching.
           return { toolChoice: 'none' }
         }
         return undefined
