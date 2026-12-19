@@ -9,24 +9,28 @@ export interface useCopyToClipboardProps {
 export function useCopyToClipboard({
   timeout = 2000
 }: useCopyToClipboardProps) {
-  const [isCopied, setIsCopied] = useState<Boolean>(false)
+  const [isCopied, setIsCopied] = useState(false)
 
-  const copyToClipboard = (value: string) => {
+  const copyToClipboard = async (value: string) => {
     if (typeof window === 'undefined' || !navigator.clipboard?.writeText) {
-      return
+      return false
     }
 
     if (!value) {
-      return
+      return false
     }
 
-    navigator.clipboard.writeText(value).then(() => {
+    try {
+      await navigator.clipboard.writeText(value)
       setIsCopied(true)
 
       setTimeout(() => {
         setIsCopied(false)
       }, timeout)
-    })
+      return true
+    } catch {
+      return false
+    }
   }
 
   return { isCopied, copyToClipboard }

@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from './ui/dialog'
+import { Input } from './ui/input'
 import { Spinner } from './ui/spinner'
 
 interface ChatShareProps {
@@ -52,14 +53,19 @@ export function ChatShare({ chatId, className }: ChatShareProps) {
     setShareUrl(url.toString())
   }
 
-  const handleCopy = () => {
-    if (shareUrl) {
-      copyToClipboard(shareUrl)
-      toast.success('Link copied to clipboard')
-      setOpen(false)
-    } else {
+  const handleCopy = async () => {
+    if (!shareUrl) {
       toast.error('No link to copy')
+      return
     }
+
+    if (!(await copyToClipboard(shareUrl))) {
+      toast.error('Could not copy the link. Select and copy it manually.')
+      return
+    }
+
+    toast.success('Link copied to clipboard')
+    setOpen(false)
   }
 
   return (
@@ -88,6 +94,14 @@ export function ChatShare({ chatId, className }: ChatShareProps) {
               public.
             </DialogDescription>
           </DialogHeader>
+          {shareUrl && (
+            <Input
+              aria-label="Share link"
+              readOnly
+              value={shareUrl}
+              onFocus={event => event.currentTarget.select()}
+            />
+          )}
           <DialogFooter className="items-center">
             {!shareUrl && (
               <Button onClick={handleShare} disabled={pending} size="sm">
