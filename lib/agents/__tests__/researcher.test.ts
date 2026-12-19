@@ -1,4 +1,6 @@
+import { MockLanguageModelV3 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { createFetchTool } from '@/lib/tools/fetch'
 import { createSearchTool } from '@/lib/tools/search'
@@ -8,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   agentOptions: undefined as Record<string, any> | undefined
 }))
 
-vi.mock('ai', () => ({
-  isStepCount: vi.fn(),
+vi.mock('ai', async importOriginal => ({
+  isStepCount: (await importOriginal<typeof import('ai')>()).isStepCount,
   tool: vi.fn(options => options),
   ToolLoopAgent: vi.fn(function (
     this: { tools: unknown },
@@ -175,6 +177,83 @@ describe('createResearcher', () => {
     expect(shouldDisableResearchTools(5_904, 10_000)).toBe(false)
     expect(shouldDisableResearchTools(undefined, 10_000)).toBe(false)
     expect(RESEARCH_STEP_TOKEN_RESERVE).toBe(4096)
+  })
+
+  describe.each([
+    { searchMode: 'quick' as const, maxSteps: 20 },
+    { searchMode: 'adaptive' as const, maxSteps: 50 }
+  ])('$searchMode final answer step', ({ searchMode, maxSteps }) => {
+    it('allows tools before the last step and disables them on the last step', () => {
+      createResearcher({ model: 'custom:unknown-model', searchMode })
+
+      const prepareStep = mocks.agentOptions?.prepareStep
+      const step = { usage: { inputTokens: 1 } }
+
+      expect(
+        prepareStep({ steps: Array(maxSteps - 2).fill(step) })
+      ).toBeUndefined()
+      expect(prepareStep({ steps: Array(maxSteps - 1).fill(step) })).toEqual({
+        toolChoice: 'none'
+      })
+    })
+
+    it('finishes a tool-calling run with text in exactly the allowed steps', async () => {
+      createResearcher({ model: 'custom:unknown-model', searchMode })
+
+      const { ToolLoopAgent, tool } =
+        await vi.importActual<typeof import('ai')>('ai')
+      const model = new MockLanguageModelV3({
+        doGenerate: async ({ toolChoice }) => {
+          const answer = toolChoice?.type === 'none'
+          return {
+            content: answer
+              ? [{ type: 'text', text: 'Research complete.' }]
+              : [
+                  {
+                    type: 'tool-call',
+                    toolCallId: 'call-id',
+                    toolName: 'fetch',
+                    input: '{}'
+                  }
+                ],
+            finishReason: {
+              unified: answer ? 'stop' : 'tool-calls',
+              raw: undefined
+            },
+            usage: {
+              inputTokens: {
+                total: 1,
+                noCache: 1,
+                cacheRead: 0,
+                cacheWrite: 0
+              },
+              outputTokens: { total: 1, text: 1, reasoning: 0 }
+            },
+            warnings: []
+          }
+        }
+      })
+      const agent = new ToolLoopAgent({
+        model,
+        tools: {
+          fetch: tool({
+            inputSchema: z.object({}),
+            execute: async () => 'Research result'
+          })
+        },
+        stopWhen: mocks.agentOptions?.stopWhen,
+        prepareStep: mocks.agentOptions?.prepareStep
+      })
+
+      const result = await agent.generate({ prompt: 'Research a topic.' })
+
+      expect(result.steps).toHaveLength(maxSteps)
+      expect(result.text.trim()).not.toBe('')
+      expect(
+        result.steps.slice(0, -1).every(step => step.toolCalls.length === 1)
+      ).toBe(true)
+      expect(result.steps.at(-1)?.toolCalls).toHaveLength(0)
+    })
   })
 
   it('disables tool calls near the input limit while retaining their definitions', () => {
