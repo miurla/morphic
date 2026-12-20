@@ -213,6 +213,21 @@ describe('fetch-models', () => {
             supportedGenerationMethods: ['generateContent']
           },
           {
+            name: 'models/gemini-3.8-flash',
+            displayName: 'Gemini 3.8 Flash',
+            supportedGenerationMethods: ['generateContent']
+          },
+          {
+            name: 'models/gemini-4-argon',
+            displayName: 'Gemini 4 Argon',
+            supportedGenerationMethods: ['generateContent']
+          },
+          {
+            name: 'models/gemini-10-pro',
+            displayName: 'Gemini 10 Pro',
+            supportedGenerationMethods: ['generateContent']
+          },
+          {
             name: 'models/gemini-2.0-flash',
             displayName: 'Gemini 2.0 Flash',
             supportedGenerationMethods: ['generateContent']
@@ -223,7 +238,12 @@ describe('fetch-models', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const models = await fetchModels.fetchGoogleModels()
-    expect(models.map(model => model.id)).toEqual(['gemini-2.5-pro'])
+    expect(models.map(model => model.id)).toEqual([
+      'gemini-10-pro',
+      'gemini-2.5-pro',
+      'gemini-3.8-flash',
+      'gemini-4-argon'
+    ])
   })
 
   it('adds think provider options for ollama thinking models', async () => {
