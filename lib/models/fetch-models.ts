@@ -30,7 +30,7 @@ const OPENAI_EXCLUDED_KEYWORDS = [
 ]
 const ANTHROPIC_ALLOWED_PATTERN =
   /^claude-(opus|sonnet|haiku|fable)-([4-9]|\d{2,})/
-const GOOGLE_ALLOWED_PREFIXES = ['gemini-2.5', 'gemini-3']
+const GOOGLE_ALLOWED_PATTERN = /^gemini-(2\.5|[3-9]|\d{2,})(?=[.-]|$)/
 const GOOGLE_EXCLUDED_KEYWORDS = ['image', 'live', 'native-audio', 'embedding']
 const OPENAI_COMPATIBLE_EXCLUDED_KEYWORDS = [
   'embed',
@@ -116,7 +116,7 @@ function passesGoogleFilters(id: string): boolean {
     return false
   }
 
-  if (!GOOGLE_ALLOWED_PREFIXES.some(prefix => id.startsWith(prefix))) {
+  if (!GOOGLE_ALLOWED_PATTERN.test(id)) {
     return false
   }
 
