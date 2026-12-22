@@ -231,6 +231,15 @@ export function extractCitationMapsFromMessages(
 }
 
 /**
+ * Encode a source URL for a markdown link destination. Search providers often
+ * return URLs that are already percent-encoded, and `encodeURI` alone would
+ * turn `%C3` into `%25C3`, pointing the link at a different page.
+ */
+export function encodeCitationUrl(url: string): string {
+  return encodeURI(url).replace(/%25([0-9a-f]{2})/gi, '%$1')
+}
+
+/**
  * Process citations in content, replacing [number](#toolCallId) with [domain](url)
  * Display text uses domain name instead of number (e.g., [google](url))
  */
@@ -261,6 +270,6 @@ export function processCitations(
     const domainName = displayUrlName(citation.url)
 
     // Encode URI to prevent injection attacks
-    return `[${domainName}](${encodeURI(citation.url)})`
+    return `[${domainName}](${encodeCitationUrl(citation.url)})`
   })
 }
