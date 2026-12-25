@@ -96,4 +96,17 @@ describe('BraveSearchProvider', () => {
     expect(result.images).toEqual([])
     expect(result.number_of_results).toBe(1)
   })
+
+  it('keeps the web search count within the API limit', async () => {
+    vi.stubEnv('BRAVE_SEARCH_API_KEY', 'test-key')
+    const fetchMock = vi.fn(async (_input: string | URL | Request) =>
+      Response.json({ web: { results: [] } })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await new BraveSearchProvider().search('query', 50)
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(url.searchParams.get('count')).toBe('20')
+  })
 })
