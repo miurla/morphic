@@ -122,7 +122,7 @@ OPENAI_COMPATIBLE_PROVIDER_NAME=DeepSeek
 
 This value is only a UI display name. The internal provider id remains `openai-compatible`.
 
-These endpoints do not report which attachments a model can read, so Morphic lets you attach images and PDFs to any of them. If a model rejects one of these, declare what is accepted:
+These endpoints do not report which attachments a model can read, so Morphic lets you attach images and PDFs to any of them. When a model rejects one of these, the chat shows a generic error and the reason is in the server log, for example `Failed to tokenize input messages` for a PDF. In that case, declare what is accepted:
 
 ```bash
 # Every model reads images only
@@ -131,7 +131,7 @@ OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image
 OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image;model-a=image,pdf;model-b=none
 ```
 
-The types are `image` and `pdf`, or `none`. Files the selected model cannot read are refused when attaching them. Those already in a chat, for example after switching models, are replaced with a note to the model.
+The types are `image` and `pdf`, or `none`. Files the selected model cannot read are refused when attaching them. Those already in a chat, for example after switching models, are replaced with a note to the model. After changing this setting, restart Morphic and reload any open page.
 
 **Example: OrcaRouter**
 
