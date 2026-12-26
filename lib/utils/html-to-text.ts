@@ -49,6 +49,9 @@ function createFinder(html: string) {
   }
 }
 
+// Elements whose content is text up to their own end tag, not markup.
+const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'textarea', 'title'])
+
 type Find = ReturnType<typeof createFinder>
 
 const isSpace = (char: string) => /\s/.test(char)
@@ -109,13 +112,14 @@ function readTag(html: string, start: number, find: Find): Tag | null {
  * The page is untrusted and up to the fetch limit in size, so this is a single
  * forward scan whose cost stays linear however malformed the markup is.
  */
-export function htmlToText(html: string): string {
+export function htmlToText(
+  html: string,
+  { xhtml = false }: { xhtml?: boolean } = {}
+): string {
   const find = createFinder(html)
   const tagName = /<(\/?)([a-z][^\s/>]*)/iy
-  const rawTextEnd = {
-    script: /<\/script(?=[\s/>])/gi,
-    style: /<\/style(?=[\s/>])/gi
-  }
+  // Raw text elements already known to have no end tag further on.
+  const unterminated = new Set<string>()
   const output: string[] = []
   // Open dropped elements, innermost last. `position` is the output length to
   // return to when the element closes; one that never closes drops nothing.
@@ -174,17 +178,33 @@ export function htmlToText(html: string): string {
       continue
     }
 
-    if (name === 'script' || name === 'style') {
-      const endTag = rawTextEnd[name]
+    // HTML ignores the slash everywhere but in foreign content such as svg.
+    const inSvg = !!open.get('svg')?.length
+    const isEmpty = tag.selfClosing && (xhtml || inSvg || name === 'svg')
+
+    if (
+      RAW_TEXT_ELEMENTS.has(name) &&
+      !isEmpty &&
+      !unterminated.has(name) &&
+      // The title of an svg is an ordinary element.
+      !(inSvg && name === 'title')
+    ) {
+      const endTag = new RegExp(`</${name}(?=[\\s/>])`, 'gi')
       endTag.lastIndex = i
       const end = endTag.exec(html)
-      // Without an end tag the rest of the document is script or style.
-      if (!end) break
-      i = end.index
-      continue
+      if (end) {
+        output.push(' ')
+        if (name === 'textarea' || name === 'title') {
+          output.push(decodeEntities(html.slice(i, end.index)))
+        }
+        i = end.index
+        continue
+      }
+      // Without an end tag, reading on as markup keeps the rest of the page.
+      unterminated.add(name)
     }
 
-    if (DROPPED_ELEMENTS.has(name) && !(name === 'svg' && tag.selfClosing)) {
+    if (DROPPED_ELEMENTS.has(name) && !isEmpty) {
       open.get(name)?.push({
         position: output.length,
         // A declarative shadow root is rendered, unlike any other template.

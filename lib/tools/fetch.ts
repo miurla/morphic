@@ -77,7 +77,9 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
         ? rawTitle.substring(0, TITLE_CHARACTER_LIMIT) + '...'
         : rawTitle
 
-    const textContent = isHtmlContent ? htmlToText(body) : body
+    const textContent = isHtmlContent
+      ? htmlToText(body, { xhtml: mediaType === 'application/xhtml+xml' })
+      : body
 
     // Limit content length
     const truncatedContent =

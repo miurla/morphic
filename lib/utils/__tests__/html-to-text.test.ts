@@ -86,6 +86,28 @@ describe('htmlToText', () => {
     expect(htmlToText('<constructor>A</constructor></__proto__>B')).toBe('A B')
   })
 
+  it('honours self-closing elements in XHTML only', () => {
+    const page = '<script src="a.js" />Lead<script>x</script><nav />Body'
+    expect(htmlToText(page, { xhtml: true })).toBe('Lead Body')
+    expect(htmlToText(page)).toBe('Body')
+  })
+
+  it('keeps the page after a script without an end tag', () => {
+    expect(htmlToText('<script src="a.js" /><p>Body</p>')).toBe('Body')
+  })
+
+  it.each(['textarea', 'title'])('reads tags inside %s as text', name => {
+    expect(
+      htmlToText(
+        `<${name}>Use <script> &amp; go</${name}>Body<script>x</script>`
+      )
+    ).toBe('Use <script> & go Body')
+  })
+
+  it('drops scripts after an svg that is never closed', () => {
+    expect(htmlToText('<svg><p>Body</p><script>bad()</script>')).toBe('Body')
+  })
+
   it('does not split words at comments', () => {
     expect(htmlToText('$<!-- -->25')).toBe('$25')
   })
@@ -96,6 +118,8 @@ describe('htmlToText', () => {
     '<!--',
     '<img ',
     '<script>',
+    '<textarea>',
+    '<svg><style>',
     '<a b="',
     `<a b='x"`,
     '</',
