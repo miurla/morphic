@@ -4,6 +4,7 @@ import { isToolFailureMessage } from './tool-error'
 export type PublicErrorType = 'rate-limit' | 'auth' | 'forbidden' | 'general'
 
 export type PublicErrorCode =
+  | 'attachment_unavailable'
   | 'auth_required'
   | 'bad_request'
   | 'context_length'
@@ -58,6 +59,8 @@ const MALFORMED_REQUEST_MESSAGE =
 const MALFORMED_REQUEST_DETAILS =
   'Retrying this message will fail the same way.'
 
+const ATTACHMENT_UNAVAILABLE_MESSAGE =
+  'We could not load an attached file. Please try again, or attach it again.'
 const FORBIDDEN_MESSAGE = 'You do not have permission to access this resource.'
 const PROVIDER_AUTH_MESSAGE =
   'The AI service is not configured correctly. Please try again later.'
@@ -78,6 +81,7 @@ const BAD_REQUEST_MESSAGE = 'The request could not be processed.'
 // The fixed copy classifyError writes for each code. A payload carrying one of
 // these is this module's own output, so a second pass keeps it.
 const OWN_PUBLIC_MESSAGES: Partial<Record<PublicErrorCode, string>> = {
+  attachment_unavailable: ATTACHMENT_UNAVAILABLE_MESSAGE,
   forbidden: FORBIDDEN_MESSAGE,
   provider_auth: PROVIDER_AUTH_MESSAGE,
   auth_required: AUTH_REQUIRED_MESSAGE,
@@ -92,6 +96,7 @@ const OWN_PUBLIC_MESSAGES: Partial<Record<PublicErrorCode, string>> = {
 }
 
 const PUBLIC_ERROR_CODES: ReadonlySet<string> = new Set([
+  'attachment_unavailable',
   'auth_required',
   'bad_request',
   'context_length',
@@ -536,6 +541,18 @@ export function toPublicErrorPayload(
       type: 'general',
       details: MALFORMED_REQUEST_DETAILS,
       retryable: false
+    }
+  }
+
+  // The AI SDK failed to download a file for the model. Told by name, because
+  // its message quotes the file's URL, and the X-Amz-Credential of a presigned
+  // one would pass for a provider rejecting its API key.
+  if (error instanceof Error && error.name === 'AI_DownloadError') {
+    return {
+      error: ATTACHMENT_UNAVAILABLE_MESSAGE,
+      code: 'attachment_unavailable',
+      type: 'general',
+      retryable: true
     }
   }
 
