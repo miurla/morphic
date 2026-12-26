@@ -36,6 +36,9 @@ const NAMED_ENTITIES = new Map([
 ])
 
 function decodeCodePoint(code: number): string {
+  // The same plain space as &nbsp;.
+  if (code === 0xa0) return ' '
+
   // HTML reads this range as Windows-1252, where &#146; is an apostrophe.
   if (code >= 0x80 && code <= 0x9f) {
     return new TextDecoder('windows-1252').decode(Uint8Array.of(code))

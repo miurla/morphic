@@ -67,12 +67,12 @@ describe('regular fetch content types', () => {
 
   it('decodes entities in the page title', async () => {
     const result = await fetchRegular(
-      '<html><title>Tom &amp; Jerry&#8217;s guide</title><body>Hello</body></html>',
+      '<html><title>Tom &amp; Jerry&#8217;s&nbsp;big&#160;guide&#xA0;1</title><body>Hello</body></html>',
       'text/html'
     )
 
     expect(result.value).toMatchObject({
-      results: [{ title: 'Tom & Jerry\u2019s guide' }]
+      results: [{ title: 'Tom & Jerry\u2019s big guide 1' }]
     })
   })
 
