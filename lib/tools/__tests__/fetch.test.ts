@@ -65,6 +65,17 @@ describe('regular fetch content types', () => {
     })
   })
 
+  it('decodes entities in the page title', async () => {
+    const result = await fetchRegular(
+      '<html><title>Tom &amp; Jerry&#8217;s&nbsp;big&#160;guide&#xA0;1</title><body>Hello</body></html>',
+      'text/html'
+    )
+
+    expect(result.value).toMatchObject({
+      results: [{ title: 'Tom & Jerry\u2019s big guide 1' }]
+    })
+  })
+
   it('keeps the body of XHTML with self-closing scripts', async () => {
     const result = await fetchRegular(
       '<html><head><script src="a.js" /></head><body>Lead<script>x</script></body></html>',
