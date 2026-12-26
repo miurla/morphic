@@ -65,6 +65,15 @@ describe('regular fetch content types', () => {
     })
   })
 
+  it('keeps the body of XHTML with self-closing scripts', async () => {
+    const result = await fetchRegular(
+      '<html><head><script src="a.js" /></head><body>Lead<script>x</script></body></html>',
+      'application/xhtml+xml'
+    )
+
+    expect(result.value).toMatchObject({ results: [{ content: 'Lead' }] })
+  })
+
   it('labels results from the allocator seed', async () => {
     vi.stubGlobal(
       'fetch',

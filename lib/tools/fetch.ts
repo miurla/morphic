@@ -8,6 +8,7 @@ import {
   type CitationLabelAllocator,
   createCitationLabelAllocator
 } from '@/lib/utils/citation'
+import { htmlToText } from '@/lib/utils/html-to-text'
 import {
   assertPublicUrl,
   assertResolvedPublicUrl,
@@ -77,18 +78,7 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
         : rawTitle
 
     const textContent = isHtmlContent
-      ? body
-          .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '') // Remove scripts
-          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '') // Remove styles
-          .replace(
-            /<img[^>]+alt\s*=\s*["']([^"']+)["'][^>]*>/gi,
-            ' [IMAGE: $1] '
-          )
-          .replace(/<img[^>]+src\s*=\s*["']([^"']+)["'][^>]*>/gi, ' [IMAGE] ')
-          .replace(/<img[^>]*>/gi, ' [IMAGE] ')
-          .replace(/<[^>]*>/g, ' ') // Remove remaining HTML tags
-          .replace(/\s+/g, ' ') // Normalize whitespace
-          .trim()
+      ? htmlToText(body, { xhtml: mediaType === 'application/xhtml+xml' })
       : body
 
     // Limit content length

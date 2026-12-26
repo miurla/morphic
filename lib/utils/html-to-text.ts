@@ -1,0 +1,219 @@
+const IMAGE_ALT_CHARACTER_LIMIT = 80
+
+// Elements that never carry page content a reader would quote. Asides and
+// footers stay: pricing footnotes and spec tables are often placed there.
+const DROPPED_ELEMENTS = new Set(['noscript', 'svg', 'template', 'nav'])
+
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  '#160': ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  '#39': "'",
+  '#x27': "'"
+}
+
+// One pass, so an escaped entity (&amp;lt;) is decoded once and not twice.
+function decodeEntities(text: string): string {
+  return text.replace(
+    /&(nbsp|#160|amp|lt|gt|quot|apos|#39|#x27);/gi,
+    (_, name: string) => ENTITIES[name.toLowerCase()]
+  )
+}
+
+function imageMarker(rawAlt: string | undefined): string {
+  // Decoded before the cut, so the limit cannot split an entity.
+  const alt = decodeEntities(rawAlt ?? '').trim()
+  if (!alt) return ' '
+
+  return alt.length > IMAGE_ALT_CHARACTER_LIMIT
+    ? ` [IMAGE: ${alt.slice(0, IMAGE_ALT_CHARACTER_LIMIT)}...] `
+    : ` [IMAGE: ${alt}] `
+}
+
+/**
+ * `indexOf` that remembers a miss. The scan only moves forward, so a string not
+ * found once is never found later, and looking again on every malformed tag
+ * would make the scan quadratic.
+ */
+function createFinder(html: string) {
+  const missing = new Set<string>()
+  return (needle: string, from: number): number => {
+    if (missing.has(needle)) return -1
+    const index = html.indexOf(needle, from)
+    if (index === -1) missing.add(needle)
+    return index
+  }
+}
+
+// Elements whose content is text up to their own end tag, not markup.
+const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'textarea', 'title'])
+
+type Find = ReturnType<typeof createFinder>
+
+const isSpace = (char: string) => /\s/.test(char)
+
+interface Tag {
+  end: number
+  selfClosing: boolean
+  attributes: Map<string, string>
+}
+
+/**
+ * Reads attributes from just after a tag name to the closing bracket, so that a
+ * bracket or an `alt=` inside a quoted value is not taken for markup. Returns
+ * null when the document ends inside the tag.
+ */
+function readTag(html: string, start: number, find: Find): Tag | null {
+  const attributes = new Map<string, string>()
+  let i = start
+
+  while (i < html.length) {
+    if (html[i] === '>') {
+      return { end: i + 1, selfClosing: html[i - 1] === '/', attributes }
+    }
+    if (html[i] === '/' || isSpace(html[i])) {
+      i++
+      continue
+    }
+
+    const nameStart = i++
+    while (i < html.length && !/[\s/>=]/.test(html[i])) i++
+    const name = html.slice(nameStart, i).toLowerCase()
+
+    while (i < html.length && isSpace(html[i])) i++
+    let value = ''
+    if (html[i] === '=') {
+      i++
+      while (i < html.length && isSpace(html[i])) i++
+      const quote = html[i]
+      const quoteEnd = quote === '"' || quote === "'" ? find(quote, i + 1) : -1
+      if (quoteEnd !== -1) {
+        value = html.slice(i + 1, quoteEnd)
+        i = quoteEnd + 1
+      } else {
+        const valueStart = i
+        while (i < html.length && !/[\s>]/.test(html[i])) i++
+        value = html.slice(valueStart, i)
+      }
+    }
+    if (!attributes.has(name)) attributes.set(name, value)
+  }
+
+  return null
+}
+
+/**
+ * Reduces an HTML document to the plain text handed to the model.
+ *
+ * The page is untrusted and up to the fetch limit in size, so this is a single
+ * forward scan whose cost stays linear however malformed the markup is.
+ */
+export function htmlToText(
+  html: string,
+  { xhtml = false }: { xhtml?: boolean } = {}
+): string {
+  const find = createFinder(html)
+  const tagName = /<(\/?)([a-z][^\s/>]*)/iy
+  // Raw text elements already known to have no end tag further on.
+  const unterminated = new Set<string>()
+  const output: string[] = []
+  // Open dropped elements, innermost last. `position` is the output length to
+  // return to when the element closes; one that never closes drops nothing.
+  const open = new Map<string, { position: number; keep: boolean }[]>()
+  for (const name of DROPPED_ELEMENTS) open.set(name, [])
+
+  let i = 0
+  while (i < html.length) {
+    const bracket = find('<', i)
+    if (bracket === -1) {
+      output.push(decodeEntities(html.slice(i)))
+      break
+    }
+    if (bracket > i) output.push(decodeEntities(html.slice(i, bracket)))
+
+    if (html.startsWith('<!--', bracket)) {
+      const end = find('-->', bracket + 2)
+      i = end === -1 ? bracket + 4 : end + 3
+      continue
+    }
+
+    tagName.lastIndex = bracket
+    const match = tagName.exec(html)
+    if (!match) {
+      const next = html[bracket + 1]
+      const end =
+        next === '!' || next === '?' || next === '/'
+          ? find('>', bracket + 1)
+          : -1
+      // Any other bracket is text, as in "a < b".
+      if (end === -1) output.push('<')
+      i = end === -1 ? bracket + 1 : end + 1
+      continue
+    }
+
+    const closing = match[1] === '/'
+    const name = match[2].toLowerCase()
+    const tag = readTag(html, tagName.lastIndex, find)
+    if (!tag) break
+    i = tag.end
+
+    if (closing) {
+      const element = open.get(name)?.pop()
+      if (element) {
+        if (!element.keep) output.length = element.position
+        // Whatever was left open inside went with it.
+        for (const stack of open.values()) {
+          while (
+            stack.length &&
+            stack[stack.length - 1].position > element.position
+          )
+            stack.pop()
+        }
+      }
+      output.push(' ')
+      continue
+    }
+
+    // HTML ignores the slash everywhere but in foreign content such as svg.
+    const inSvg = !!open.get('svg')?.length
+    const isEmpty = tag.selfClosing && (xhtml || inSvg || name === 'svg')
+
+    if (
+      RAW_TEXT_ELEMENTS.has(name) &&
+      !isEmpty &&
+      !unterminated.has(name) &&
+      // The title of an svg is an ordinary element.
+      !(inSvg && name === 'title')
+    ) {
+      const endTag = new RegExp(`</${name}(?=[\\s/>])`, 'gi')
+      endTag.lastIndex = i
+      const end = endTag.exec(html)
+      if (end) {
+        output.push(' ')
+        if (name === 'textarea' || name === 'title') {
+          output.push(decodeEntities(html.slice(i, end.index)))
+        }
+        i = end.index
+        continue
+      }
+      // Without an end tag, reading on as markup keeps the rest of the page.
+      unterminated.add(name)
+    }
+
+    if (DROPPED_ELEMENTS.has(name) && !isEmpty) {
+      open.get(name)?.push({
+        position: output.length,
+        // A declarative shadow root is rendered, unlike any other template.
+        keep: name === 'template' && tag.attributes.has('shadowrootmode')
+      })
+    }
+    // Always one entry per tag, which keeps the positions above distinct.
+    output.push(name === 'img' ? imageMarker(tag.attributes.get('alt')) : ' ')
+  }
+
+  return output.join('').replace(/\s+/g, ' ').trim()
+}
