@@ -20,8 +20,13 @@ import {
   isObjectStorageConfigured,
   R2_BUCKET_NAME
 } from '@/lib/storage/r2-client'
+import {
+  FILE_TOO_LARGE_MESSAGE,
+  MAX_UPLOAD_FILE_SIZE
+} from '@/lib/utils/attachment-limits'
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+// Room for the multipart framing and the chat ID around the file.
+const MAX_UPLOAD_BODY_SIZE = MAX_UPLOAD_FILE_SIZE + 64 * 1024
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,6 +54,15 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Next.js cuts bodies off at 10MB on their way through the proxy, and a cut
+    // off body fails to parse, so the size has to be judged before that.
+    if (Number(req.headers.get('content-length')) > MAX_UPLOAD_BODY_SIZE) {
+      return NextResponse.json(
+        { error: FILE_TOO_LARGE_MESSAGE },
+        { status: 413 }
+      )
+    }
+
     const formData = await req.formData()
     const file = formData.get('file') as File
     const chatId = formData.get('chatId') as string
@@ -56,10 +70,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'File is required' }, { status: 400 })
     }
 
-    if (file.size > MAX_FILE_SIZE) {
+    if (file.size > MAX_UPLOAD_FILE_SIZE) {
       return NextResponse.json(
-        { error: 'File too large (max 5MB)' },
-        { status: 400 }
+        { error: FILE_TOO_LARGE_MESSAGE },
+        { status: 413 }
       )
     }
 

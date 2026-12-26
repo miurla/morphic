@@ -448,6 +448,31 @@ describe('ChatPanel', () => {
       vi.unstubAllGlobals()
     })
 
+    test('file picker refuses files over the size limit and uploads the rest', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const { container } = renderPanel(existing(2))
+      const input = container.querySelector(
+        'input[type="file"]'
+      ) as HTMLInputElement
+      const big = new File(['x'], 'big.pdf', { type: 'application/pdf' })
+      Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
+      const small = new File(['x'], 'small.pdf', { type: 'application/pdf' })
+      fireEvent.change(input, { target: { files: [big, small] } })
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      expect(fetchMock.mock.calls[0][1].body.get('file').name).toBe('small.pdf')
+      expect(toast.error).toHaveBeenCalledWith(
+        'File too large (max 5MB): big.pdf'
+      )
+      // The refused file does not take up the last slot.
+      expect(toast.error).not.toHaveBeenCalledWith(
+        'You can attach up to 3 files per message.'
+      )
+      vi.unstubAllGlobals()
+    })
+
     test('library attach is refused when the message is full', () => {
       const { setUploadedFiles } = renderPanel(existing(3))
 
