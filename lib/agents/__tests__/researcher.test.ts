@@ -1,7 +1,8 @@
 import { MockLanguageModelV3 } from 'ai/test'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { downloadModelFiles } from '@/lib/storage/model-download'
 import { createFetchTool } from '@/lib/tools/fetch'
 import { createSearchTool } from '@/lib/tools/search'
 import type { Model } from '@/lib/types/models'
@@ -20,6 +21,10 @@ vi.mock('ai', async importOriginal => ({
     mocks.agentOptions = options
     this.tools = options.tools
   })
+}))
+
+vi.mock('@/lib/storage/model-download', () => ({
+  downloadModelFiles: vi.fn()
 }))
 
 vi.mock('@/lib/tools/fetch', () => ({
@@ -71,6 +76,26 @@ function createModel(
 }
 
 describe('createResearcher', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('downloads attachments itself when S3_ENDPOINT is set', () => {
+    vi.stubEnv('S3_ENDPOINT', 'https://s3.example.com')
+
+    createResearcher({ model: 'custom:model-id' })
+
+    expect(mocks.agentOptions?.experimental_download).toBe(downloadModelFiles)
+  })
+
+  it('keeps the SDK default download without S3_ENDPOINT', () => {
+    vi.stubEnv('S3_ENDPOINT', undefined)
+
+    createResearcher({ model: 'custom:model-id' })
+
+    expect(mocks.agentOptions).not.toHaveProperty('experimental_download')
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.agentOptions = undefined

@@ -7,6 +7,7 @@ import type {
 } from '@/lib/types/agent'
 import { type Model } from '@/lib/types/models'
 
+import { downloadModelFiles } from '../storage/model-download'
 import { createDraftTools } from '../tools/draft'
 import { createFetchTool } from '../tools/fetch'
 import { createQuestionTool } from '../tools/question'
@@ -201,6 +202,11 @@ export function createResearcher({
         return undefined
       },
       ...(providerOptions && { providerOptions }),
+      // Left out otherwise, so the SDK keeps its default, which is also the
+      // only one it passes its abort signal to.
+      ...(process.env.S3_ENDPOINT && {
+        experimental_download: downloadModelFiles
+      }),
       runtimeContext: {
         modelId: model,
         agentType: 'researcher',

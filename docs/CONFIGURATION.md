@@ -563,6 +563,10 @@ a reverse proxy, set `S3_INTERNAL_ENDPOINT` to one it can reach. Everything the 
 sends to storage then goes there. It only applies together with `S3_ENDPOINT`, and both
 must lead to the same storage and serve objects under the same path.
 
+Storage on a private address works without `FETCH_ALLOW_PRIVATE_NETWORK`: the server
+reads attachments from the configured bucket for models that cannot fetch URLs, and any
+other private address stays refused.
+
 Attachments are re-sent to the model on every turn, and an image costs thousands of
 input tokens, so long conversations spend most of their context re-reading pictures
 they already answered about. Older attachments are replaced with a placeholder naming
