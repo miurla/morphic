@@ -160,6 +160,7 @@ describe('createEphemeralChatStreamResponse', () => {
     expect(researcher).toHaveBeenCalledWith(
       expect.objectContaining({
         chatId: 'chat-id',
+        abortSignal: expect.any(AbortSignal),
         citationLabelSeed: 1
       })
     )

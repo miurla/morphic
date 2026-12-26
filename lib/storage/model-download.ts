@@ -14,8 +14,7 @@ import { getObjectKeyFromSignedUrl, getS3InternalEndpoint } from './r2-client'
 /** Nothing the app stored is larger than an upload; the rest is headroom. */
 export const MAX_STORAGE_DOWNLOAD_BYTES = MAX_UPLOAD_FILE_SIZE + 1024 * 1024
 
-// The SDK does not hand its abort signal to a custom download function, so a
-// storage server that stops answering has to be given up on here.
+// For a storage server that stops answering while nobody cancels the turn.
 const STORAGE_DOWNLOAD_TIMEOUT_MS = 60 * 1000
 
 const guardedDownload = createDownload()
@@ -37,15 +36,19 @@ function isStorageUrl(url: URL): boolean {
  * This is not `fetch` because the signature covers the public host, and `fetch`
  * silently replaces a `Host` header with the host it connects to.
  */
-function requestStorage(url: URL): Promise<http.IncomingMessage> {
+function requestStorage(
+  url: URL,
+  abortSignal?: AbortSignal
+): Promise<http.IncomingMessage> {
   const target = new URL(getS3InternalEndpoint() || process.env.S3_ENDPOINT!)
   target.pathname = url.pathname
   target.search = url.search
 
   const hostname = target.hostname.replace(/^\[|\]$/g, '')
+  const timeout = AbortSignal.timeout(STORAGE_DOWNLOAD_TIMEOUT_MS)
   const options: https.RequestOptions = {
     headers: { Host: url.host },
-    signal: AbortSignal.timeout(STORAGE_DOWNLOAD_TIMEOUT_MS),
+    signal: abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout,
     // Taken from the Host header by default, which would check the internal
     // endpoint's certificate against the public name.
     servername: isIP(hostname) ? '' : hostname
@@ -57,11 +60,11 @@ function requestStorage(url: URL): Promise<http.IncomingMessage> {
   })
 }
 
-async function downloadFromStorage(url: URL) {
+async function downloadFromStorage(url: URL, abortSignal?: AbortSignal) {
   const urlText = url.toString()
 
   try {
-    const response = await requestStorage(url)
+    const response = await requestStorage(url, abortSignal)
 
     try {
       // Redirects are not followed: they could lead anywhere, and the storage
@@ -108,13 +111,19 @@ async function downloadFromStorage(url: URL) {
  * The SDK's own download refuses private addresses, which is what protects this
  * server from URLs a user puts in a message, but also rules out storage on a
  * private network. Only objects in the configured bucket are exempt from it.
+ *
+ * The SDK does not hand its abort signal to a custom download function, so the
+ * caller has to pass it.
  */
-export const downloadModelFiles: Experimental_DownloadFunction = files =>
+export const downloadModelFiles = (
+  files: Parameters<Experimental_DownloadFunction>[0],
+  abortSignal?: AbortSignal
+): ReturnType<Experimental_DownloadFunction> =>
   Promise.all(
     files.map(({ url, isUrlSupportedByModel }) => {
       if (isUrlSupportedByModel) return null
       return isStorageUrl(url)
-        ? downloadFromStorage(url)
-        : guardedDownload({ url })
+        ? downloadFromStorage(url, abortSignal)
+        : guardedDownload({ url, abortSignal })
     })
   )

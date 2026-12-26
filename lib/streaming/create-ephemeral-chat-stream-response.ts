@@ -192,6 +192,7 @@ export async function createEphemeralChatStreamResponse(
         modelConfig: model,
         chatId,
         searchMode,
+        abortSignal,
         citationLabelSeed: nextCitationLabelNumber(messages),
         currentDraft,
         alternativesOnly: isReviseAlternativesTurn(

@@ -83,9 +83,16 @@ describe('createResearcher', () => {
   it('downloads attachments itself when S3_ENDPOINT is set', () => {
     vi.stubEnv('S3_ENDPOINT', 'https://s3.example.com')
 
-    createResearcher({ model: 'custom:model-id' })
+    const abortSignal = new AbortController().signal
+    createResearcher({ model: 'custom:model-id', abortSignal })
+    const files = [{ url: new URL('https://s3.example.com/a.png') }]
+    ;(mocks.agentOptions?.experimental_download as Function)(files)
 
-    expect(mocks.agentOptions?.experimental_download).toBe(downloadModelFiles)
+    // The SDK does not pass its own signal to a custom download
+    expect(downloadModelFiles).toHaveBeenCalledExactlyOnceWith(
+      files,
+      abortSignal
+    )
   })
 
   it('keeps the SDK default download without S3_ENDPOINT', () => {

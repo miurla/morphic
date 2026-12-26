@@ -199,6 +199,40 @@ describe('downloadModelFiles', () => {
     expect((await downloadFailure(url)).message).toMatch(/maximum size/)
   })
 
+  it.each([
+    ['before the storage answers', false],
+    ['in the middle of the body', true]
+  ])('closes the connection when the turn is cancelled %s', async (_, body) => {
+    const controller = new AbortController()
+    const closed = new Promise<void>(resolve => {
+      respond = (_, res) => {
+        res.on('close', resolve)
+        if (body) res.write('partial')
+        setTimeout(() => controller.abort(), 20)
+      }
+    })
+
+    await expect(
+      downloadModelFiles(
+        [unsupported(`${PUBLIC_ENDPOINT}${OBJECT}`)],
+        controller.signal
+      )
+    ).rejects.toSatisfy(DownloadError.isInstance)
+    await closed
+  })
+
+  it('passes the abort signal to the default download', async () => {
+    const abortSignal = new AbortController().signal
+    const url = 'https://files.example.com/a.png'
+
+    await downloadModelFiles([unsupported(url)], abortSignal)
+
+    expect(guardedDownload).toHaveBeenCalledExactlyOnceWith({
+      url: new URL(url),
+      abortSignal
+    })
+  })
+
   it('keeps the order of a mixed batch', async () => {
     // The first file answers last.
     respond = (req, res) => {
