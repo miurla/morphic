@@ -10,9 +10,14 @@ import {
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import {
+  MODEL_SELECTION_COOKIE,
+  serializeModelSelectionCookie
+} from '@/lib/config/model-selection-cookie'
 import { SHORTCUT_EVENTS } from '@/lib/keyboard-shortcuts'
 import type { UploadedFile } from '@/lib/types'
 import type { ModelSelectorData } from '@/lib/types/model-selector'
+import type { AttachmentType } from '@/lib/types/models'
 import { deleteCookie, getCookie, setCookie } from '@/lib/utils/cookies'
 
 import { ChatPanel } from '../chat-panel'
@@ -83,6 +88,7 @@ describe('ChatPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     deleteCookie('searchMode')
+    deleteCookie(MODEL_SELECTION_COOKIE)
   })
 
   test.each(['sidebar', 'shortcut'])(
@@ -375,6 +381,7 @@ describe('ChatPanel', () => {
       modelSelectorData?: ModelSelectorData
     ) {
       const setUploadedFiles = vi.fn()
+      const append = vi.fn()
       const utils = render(
         <ChatPanel
           chatId="chat-1"
@@ -385,7 +392,7 @@ describe('ChatPanel', () => {
           messages={[]}
           setMessages={vi.fn()}
           stop={vi.fn()}
-          append={vi.fn()}
+          append={append}
           showScrollToBottomButton={false}
           scrollContainerRef={React.createRef<HTMLDivElement>()}
           uploadedFiles={uploadedFiles}
@@ -400,7 +407,7 @@ describe('ChatPanel', () => {
           modelSelectorData={modelSelectorData}
         />
       )
-      return { ...utils, setUploadedFiles }
+      return { ...utils, setUploadedFiles, append }
     }
 
     test('file picker only uploads into the remaining slots', async () => {
@@ -514,6 +521,48 @@ describe('ChatPanel', () => {
       expect(fetchMock).not.toHaveBeenCalled()
       expect(setUploadedFiles).not.toHaveBeenCalled()
       vi.unstubAllGlobals()
+    })
+
+    test('a draft is kept when the model was switched to one that cannot read its files', () => {
+      const model = (id: string, attachmentTypes: AttachmentType[]) => ({
+        id,
+        name: `Model ${id}`,
+        provider: 'Local',
+        providerId: 'openai-compatible',
+        attachmentTypes
+      })
+      const { container, setUploadedFiles, append } = renderPanel(existing(1), {
+        enabled: true,
+        hasAvailableModels: true,
+        selectedModelKey: 'openai-compatible:a',
+        modelsByProvider: {
+          Local: [model('a', ['image', 'pdf']), model('b', ['image'])]
+        }
+      })
+      const form = container.querySelector('form')!
+      const select = (modelId: string) =>
+        setCookie(
+          MODEL_SELECTION_COOKIE,
+          serializeModelSelectionCookie({
+            providerId: 'openai-compatible',
+            modelId
+          })
+        )
+
+      select('b')
+      fireEvent.submit(form)
+
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Model b cannot read: existing-0.pdf'
+      )
+      expect(append).not.toHaveBeenCalled()
+      expect(setUploadedFiles).not.toHaveBeenCalled()
+
+      select('a')
+      fireEvent.submit(form)
+
+      expect(append).toHaveBeenCalledOnce()
+      expect(setUploadedFiles).toHaveBeenCalledExactlyOnceWith([])
     })
   })
 

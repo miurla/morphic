@@ -131,7 +131,7 @@ OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image
 OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image;model-a=image,pdf;model-b=none
 ```
 
-The types are `image` and `pdf`, or `none`. Files the selected model cannot read are refused when attaching them. Those already in a chat, for example after switching models, are replaced with a note to the model. After changing this setting, restart Morphic and reload any open page.
+The types are `image` and `pdf`, or `none`. Files the selected model cannot read are refused when attaching or sending them. Those already in a chat, for example after switching models, are replaced with a note to the model. After changing this setting, restart Morphic and reload any open page.
 
 **Example: OrcaRouter**
 

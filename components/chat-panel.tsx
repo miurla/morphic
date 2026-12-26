@@ -518,6 +518,24 @@ export function ChatPanel({
               return
             }
             const uploaded = uploadedFiles.filter(f => f.status === 'uploaded')
+            // The model may have been changed after the files were attached.
+            const model = getSelectedModel(modelSelectorData)
+            const unreadable = uploaded.filter(
+              f =>
+                !acceptsAttachment(
+                  model?.attachmentTypes,
+                  f.mediaType ?? f.file?.type
+                )
+            )
+            if (unreadable.length > 0) {
+              toast.error(
+                unreadableFilesMessage(
+                  model,
+                  unreadable.map(f => f.name ?? f.file?.name ?? 'Attached file')
+                )
+              )
+              return
+            }
             const parts = [
               ...contentCards.map(text => ({
                 type: 'data-pastedContent',
