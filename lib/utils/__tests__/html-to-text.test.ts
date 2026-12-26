@@ -51,4 +51,62 @@ describe('htmlToText', () => {
       htmlToText('R&amp;D&nbsp;&lt;div&gt; &quot;x&quot; it&#x27;s &amp;lt;')
     ).toBe('R&D <div> "x" it\'s &lt;')
   })
+
+  it('drops nested elements of the same name as a whole', () => {
+    expect(
+      htmlToText('<nav>Docs<nav>Overview</nav>Support</nav><main>Body</main>')
+    ).toBe('Body')
+  })
+
+  it('keeps the text of a declarative shadow root', () => {
+    expect(
+      htmlToText(
+        '<template shadowrootmode="open"><h2>Pro</h2><template>x</template><p>$25</p></template>'
+      )
+    ).toBe('Pro $25')
+  })
+
+  it('does not treat a self-closing svg as open', () => {
+    expect(htmlToText('<svg/>Body<svg><title>x</title></svg>')).toBe('Body')
+  })
+
+  it('reads the real alt attribute from quoted values', () => {
+    expect(
+      htmlToText(
+        `<img alt="Rate > 10%"><img title='Chart alt="Draft"' alt="Final">`
+      )
+    ).toBe('[IMAGE: Rate > 10%] [IMAGE: Final]')
+  })
+
+  it('keeps brackets that do not open a tag', () => {
+    expect(htmlToText('<!doctype html><p>1 < 2</p>')).toBe('1 < 2')
+  })
+
+  it('accepts tag names that match object properties', () => {
+    expect(htmlToText('<constructor>A</constructor></__proto__>B')).toBe('A B')
+  })
+
+  it('does not split words at comments', () => {
+    expect(htmlToText('$<!-- -->25')).toBe('$25')
+  })
+
+  it.each([
+    '<nav ',
+    '<nav>',
+    '<!--',
+    '<img ',
+    '<script>',
+    '<a b="',
+    `<a b='x"`,
+    '</',
+    '<!',
+    '<',
+    '<nav></svg>'
+  ])('stays fast on repeated malformed %s', fragment => {
+    const html = fragment.repeat(200_000)
+    const start = performance.now()
+    htmlToText(html)
+    // Linear work takes well under a second; quadratic work takes minutes.
+    expect(performance.now() - start).toBeLessThan(5_000)
+  })
 })
