@@ -6,6 +6,9 @@ import {
 
 import { BaseSearchProvider } from './base'
 
+// The web search endpoint accepts a `count` of at most 20.
+const WEB_SEARCH_MAX_COUNT = 20
+
 interface BraveWebResult {
   title?: string
   description?: string
@@ -123,7 +126,7 @@ export class BraveSearchProvider extends BaseSearchProvider {
       const response = await fetch(
         `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(
           query
-        )}&count=${maxResults}`,
+        )}&count=${Math.min(maxResults, WEB_SEARCH_MAX_COUNT)}`,
         {
           headers: {
             Accept: 'application/json',
