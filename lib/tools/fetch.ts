@@ -30,10 +30,11 @@ function assertFetchableUrl(url: string): void {
 }
 
 async function fetchRegularData(url: string): Promise<SearchResultsType> {
-  try {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 second timeout
+  const controller = new AbortController()
+  // Covers the body as well as the headers, so it is cleared only on the way out.
+  const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 second timeout
 
+  try {
     const response = await safeFetch(url, {
       signal: controller.signal,
       headers: {
@@ -42,8 +43,6 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
           'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
       }
     })
-
-    clearTimeout(timeoutId)
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`)
@@ -104,6 +103,8 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
     }
     console.error('Fetch error:', error)
     throw error instanceof Error ? error : new Error('Unknown fetch error')
+  } finally {
+    clearTimeout(timeoutId)
   }
 }
 
