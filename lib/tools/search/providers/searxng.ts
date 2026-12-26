@@ -4,6 +4,7 @@ import {
   SearXNGResponse,
   SearXNGResult
 } from '@/lib/types'
+import { addSiteOperators, filterByDomain } from '@/lib/utils/domain-filter'
 
 import { BaseSearchProvider } from './base'
 
@@ -21,7 +22,10 @@ export class SearXNGSearchProvider extends BaseSearchProvider {
     try {
       // Construct the URL with query parameters
       const url = new URL(`${apiUrl}/search`)
-      url.searchParams.append('q', query)
+      url.searchParams.append(
+        'q',
+        addSiteOperators(query, includeDomains, excludeDomains)
+      )
       url.searchParams.append('format', 'json')
       url.searchParams.append('categories', 'general,images')
 
@@ -34,11 +38,6 @@ export class SearXNGSearchProvider extends BaseSearchProvider {
         url.searchParams.append('time_range', 'year')
         url.searchParams.append('safesearch', '1')
         url.searchParams.append('engines', 'google,bing')
-      }
-
-      // Apply domain filters if provided
-      if (includeDomains.length > 0) {
-        url.searchParams.append('site', includeDomains.join(','))
       }
 
       // Fetch results from SearXNG
@@ -57,11 +56,18 @@ export class SearXNGSearchProvider extends BaseSearchProvider {
 
       const data: SearXNGResponse = await response.json()
 
+      // Not every engine honors `site:` operators
+      const allowedResults = filterByDomain(
+        data.results,
+        includeDomains,
+        excludeDomains
+      )
+
       // Separate general results and image results, and limit to maxResults
-      const generalResults = data.results
+      const generalResults = allowedResults
         .filter(result => !result.img_src)
         .slice(0, maxResults)
-      const imageResults = data.results
+      const imageResults = allowedResults
         .filter(result => result.img_src)
         .slice(0, maxResults)
 
@@ -74,7 +80,7 @@ export class SearXNGSearchProvider extends BaseSearchProvider {
             content: result.content
           })
         ),
-        query: data.query,
+        query,
         images: imageResults
           .map(result => {
             const imgSrc = result.img_src || ''

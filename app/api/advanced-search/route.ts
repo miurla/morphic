@@ -13,6 +13,7 @@ import {
   SearXNGResult,
   SearXNGSearchResults
 } from '@/lib/types'
+import { filterByDomain } from '@/lib/utils/domain-filter'
 import { safeFetch } from '@/lib/utils/safe-fetch'
 
 /**
@@ -244,17 +245,11 @@ async function advancedSearchXNGSearch(
     )
 
     // Apply domain filtering manually
-    if (includeDomains.length > 0 || excludeDomains.length > 0) {
-      generalResults = generalResults.filter(result => {
-        const domain = new URL(result.url).hostname
-        return (
-          (includeDomains.length === 0 ||
-            includeDomains.some(d => domain.includes(d))) &&
-          (excludeDomains.length === 0 ||
-            !excludeDomains.some(d => domain.includes(d)))
-        )
-      })
-    }
+    generalResults = filterByDomain(
+      generalResults,
+      includeDomains,
+      excludeDomains
+    )
 
     if (searchDepth === 'advanced') {
       const crawledResults = await Promise.all(
