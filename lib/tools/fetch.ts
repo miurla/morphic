@@ -8,7 +8,7 @@ import {
   type CitationLabelAllocator,
   createCitationLabelAllocator
 } from '@/lib/utils/citation'
-import { htmlToText } from '@/lib/utils/html-to-text'
+import { decodeEntities, htmlToText } from '@/lib/utils/html-to-text'
 import {
   assertPublicUrl,
   assertResolvedPublicUrl,
@@ -71,7 +71,10 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
     const titleMatch = isHtmlContent
       ? body.match(/<title[^>]*>([^<]*)<\/title>/i)
       : null
-    const rawTitle = titleMatch ? titleMatch[1].trim() : new URL(url).hostname
+    // Decoded before the cut, so the limit cannot split an entity.
+    const rawTitle = titleMatch
+      ? decodeEntities(titleMatch[1]).trim()
+      : new URL(url).hostname
     const title =
       rawTitle.length > TITLE_CHARACTER_LIMIT
         ? rawTitle.substring(0, TITLE_CHARACTER_LIMIT) + '...'

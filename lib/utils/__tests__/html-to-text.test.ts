@@ -52,6 +52,28 @@ describe('htmlToText', () => {
     ).toBe('R&D <div> "x" it\'s &lt;')
   })
 
+  it('decodes numeric references and typographic entities', () => {
+    expect(
+      htmlToText('don&#8217;t &#x201C;quote&#X201d; &#128512; &#233;')
+    ).toBe('don\u2019t \u201Cquote\u201D \u{1F600} \u00E9')
+    expect(htmlToText('a &mdash; b&hellip; &ldquo;c&rdquo; &euro;5')).toBe(
+      'a \u2014 b\u2026 \u201Cc\u201D \u20AC5'
+    )
+    expect(htmlToText('&amp;#8217;')).toBe('&#8217;')
+  })
+
+  it('reads numeric references the way browsers do', () => {
+    // Windows-1252 punctuation written as a code point.
+    expect(htmlToText('it&#146;s &#x96;')).toBe('it\u2019s \u2013')
+    expect(htmlToText('&#0;|&#xD800;|&#x110000;')).toBe('\uFFFD|\uFFFD|\uFFFD')
+  })
+
+  it('leaves unknown entities as written', () => {
+    expect(htmlToText('&bogus; &constructor; AT&T; &#; &#x;')).toBe(
+      '&bogus; &constructor; AT&T; &#; &#x;'
+    )
+  })
+
   it('drops nested elements of the same name as a whole', () => {
     expect(
       htmlToText('<nav>Docs<nav>Overview</nav>Support</nav><main>Body</main>')
