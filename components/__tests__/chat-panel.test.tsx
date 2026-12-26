@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { SHORTCUT_EVENTS } from '@/lib/keyboard-shortcuts'
 import type { UploadedFile } from '@/lib/types'
+import type { ModelSelectorData } from '@/lib/types/model-selector'
 import { deleteCookie, getCookie, setCookie } from '@/lib/utils/cookies'
 
 import { ChatPanel } from '../chat-panel'
@@ -369,7 +370,10 @@ describe('ChatPanel', () => {
         libraryFileId: `lib-${i}`
       }))
 
-    function renderPanel(uploadedFiles: UploadedFile[]) {
+    function renderPanel(
+      uploadedFiles: UploadedFile[],
+      modelSelectorData?: ModelSelectorData
+    ) {
       const setUploadedFiles = vi.fn()
       const utils = render(
         <ChatPanel
@@ -393,6 +397,7 @@ describe('ChatPanel', () => {
           isGuest={false}
           isCloudDeployment
           onAdaptiveModeAuthRequired={vi.fn()}
+          modelSelectorData={modelSelectorData}
         />
       )
       return { ...utils, setUploadedFiles }
@@ -464,6 +469,51 @@ describe('ChatPanel', () => {
       expect(toast.error).toHaveBeenCalledWith(
         'You can attach up to 3 files per message.'
       )
+    })
+
+    test('files the selected model cannot read are refused', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      const { container, setUploadedFiles } = renderPanel([], {
+        enabled: true,
+        hasAvailableModels: true,
+        selectedModelKey: 'openai-compatible:a',
+        modelsByProvider: {
+          Local: [
+            {
+              id: 'a',
+              name: 'Model A',
+              provider: 'Local',
+              providerId: 'openai-compatible',
+              attachmentTypes: ['image']
+            }
+          ]
+        }
+      })
+      const input = container.querySelector(
+        'input[type="file"]'
+      ) as HTMLInputElement
+      fireEvent.change(input, {
+        target: {
+          files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })]
+        }
+      })
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Model A cannot read: a.pdf')
+      )
+      expect(
+        attachLibraryFile?.({
+          status: 'uploaded',
+          name: 'b.pdf',
+          mediaType: 'application/pdf'
+        })
+      ).toBe(false)
+      expect(toast.error).toHaveBeenCalledWith('Model A cannot read: b.pdf')
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(setUploadedFiles).not.toHaveBeenCalled()
+      vi.unstubAllGlobals()
     })
   })
 

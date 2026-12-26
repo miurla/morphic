@@ -1,6 +1,7 @@
 import { createGateway } from '@ai-sdk/gateway'
 
 import { Model } from '@/lib/types/models'
+import { getConfiguredAttachmentTypes } from '@/lib/utils/model-attachments'
 import { isProviderEnabled } from '@/lib/utils/registry'
 
 export type ModelsByProvider = Record<string, Model[]>
@@ -315,6 +316,11 @@ export async function fetchGoogleModels(): Promise<Model[]> {
   }
 }
 
+function withAttachmentTypes(model: Model): Model {
+  const attachmentTypes = getConfiguredAttachmentTypes(model)
+  return attachmentTypes ? { ...model, attachmentTypes } : model
+}
+
 export async function fetchOpenAICompatibleModels(): Promise<Model[]> {
   if (!isProviderEnabled('openai-compatible')) {
     return []
@@ -341,6 +347,7 @@ export async function fetchOpenAICompatibleModels(): Promise<Model[]> {
             provider: providerName,
             providerId: 'openai-compatible'
           }))
+          .map(withAttachmentTypes)
       )
     )
   }
@@ -369,6 +376,7 @@ export async function fetchOpenAICompatibleModels(): Promise<Model[]> {
             provider: providerName,
             providerId: 'openai-compatible'
           }))
+          .map(withAttachmentTypes)
       )
     )
   } catch (error) {

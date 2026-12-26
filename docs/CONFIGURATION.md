@@ -122,6 +122,17 @@ OPENAI_COMPATIBLE_PROVIDER_NAME=DeepSeek
 
 This value is only a UI display name. The internal provider id remains `openai-compatible`.
 
+These endpoints do not report which attachments a model can read, so Morphic lets you attach images and PDFs to any of them. If a model rejects one of these, declare what is accepted:
+
+```bash
+# Every model reads images only
+OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image
+# A default, then exceptions by model ID
+OPENAI_COMPATIBLE_ATTACHMENT_TYPES=image;model-a=image,pdf;model-b=none
+```
+
+The types are `image` and `pdf`, or `none`. Files the selected model cannot read are refused when attaching them. Those already in a chat, for example after switching models, are replaced with a note to the model.
+
 **Example: OrcaRouter**
 
 [OrcaRouter](https://www.orcarouter.ai) is an OpenAI-compatible endpoint that fronts 160+ models from OpenAI, Anthropic, Google, DeepSeek, xAI and others behind one API key. To use it with Morphic:

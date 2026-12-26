@@ -3,7 +3,13 @@ import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { UploadedFile } from '@/lib/types'
+import type { ModelSelectorData } from '@/lib/types/model-selector'
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '@/lib/utils/attachment-limits'
+import {
+  acceptsAttachment,
+  getSelectedModel,
+  unreadableFilesMessage
+} from '@/lib/utils/model-attachments'
 
 type UseFileDropzoneProps = {
   uploadedFiles: UploadedFile[]
@@ -11,12 +17,14 @@ type UseFileDropzoneProps = {
   maxFiles?: number
   allowedTypes?: string[]
   chatId: string
+  modelSelectorData?: ModelSelectorData
 }
 
 export function useFileDropzone({
   uploadedFiles,
   setUploadedFiles,
   chatId,
+  modelSelectorData,
   maxFiles = MAX_ATTACHMENTS_PER_MESSAGE,
   allowedTypes = ['image/png', 'image/jpeg', 'application/pdf']
 }: UseFileDropzoneProps) {
@@ -40,13 +48,27 @@ export function useFileDropzone({
 
       const rawFiles = Array.from(e.dataTransfer.files)
 
-      const allowed = rawFiles.filter(file => allowedTypes.includes(file.type))
-      const rejected = rawFiles.filter(file => !allowed.includes(file))
+      const model = getSelectedModel(modelSelectorData)
+      const known = rawFiles.filter(file => allowedTypes.includes(file.type))
+      const rejected = rawFiles.filter(file => !known.includes(file))
+      const allowed = known.filter(file =>
+        acceptsAttachment(model?.attachmentTypes, file.type)
+      )
+      const unreadable = known.filter(file => !allowed.includes(file))
 
       if (rejected.length > 0) {
         toast.error(
           'Some files were not accepted: ' +
             rejected.map(f => f.name).join(', ')
+        )
+      }
+
+      if (unreadable.length > 0) {
+        toast.error(
+          unreadableFilesMessage(
+            model,
+            unreadable.map(f => f.name)
+          )
         )
       }
 
@@ -105,7 +127,14 @@ export function useFileDropzone({
         })
       )
     },
-    [allowedTypes, maxFiles, uploadedFiles, setUploadedFiles, chatId]
+    [
+      allowedTypes,
+      maxFiles,
+      uploadedFiles,
+      setUploadedFiles,
+      chatId,
+      modelSelectorData
+    ]
   )
 
   return {

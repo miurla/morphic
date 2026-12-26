@@ -745,7 +745,8 @@ export function Chat({
     useFileDropzone({
       uploadedFiles,
       setUploadedFiles,
-      chatId: chatId
+      chatId: chatId,
+      modelSelectorData
     })
   const guestDragHandlers = {
     isDragging: false,

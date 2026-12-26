@@ -42,6 +42,7 @@ import {
   isEmptyResponse
 } from './helpers/is-empty-response'
 import { logAPICallErrorDiagnostics } from './helpers/log-api-call-error'
+import { omitUnsupportedAttachments } from './helpers/omit-unsupported-attachments'
 import {
   buildStreamErrorSpanUpdate,
   type StreamErrorPhase,
@@ -148,7 +149,9 @@ export async function createEphemeralChatStreamResponse(
       const messagesToConvert = dedupeAttachments(
         capHistoricalPastedContent(
           capHistoricalAttachments(
-            compactHistoricalMessages(messagesWithoutSpec)
+            compactHistoricalMessages(
+              omitUnsupportedAttachments(messagesWithoutSpec, model)
+            )
           )
         )
       )

@@ -47,6 +47,11 @@ import {
 } from '@/lib/utils/cookies'
 import { faviconUrl } from '@/lib/utils/favicon'
 import { stripMarkdownText } from '@/lib/utils/markdown'
+import {
+  acceptsAttachment,
+  getSelectedModel,
+  unreadableFilesMessage
+} from '@/lib/utils/model-attachments'
 import { hasCoarsePointer } from '@/lib/utils/pointer'
 
 import { useArtifact } from './artifact/artifact-context'
@@ -301,9 +306,14 @@ export function ChatPanel({
 
   const uploadSelectedFiles = useCallback(
     async (files: File[]) => {
-      const allowedFiles = files.filter(file =>
+      const model = getSelectedModel(modelSelectorData)
+      const knownFiles = files.filter(file =>
         ALLOWED_FILE_TYPES.includes(file.type)
       )
+      const allowedFiles = knownFiles.filter(file =>
+        acceptsAttachment(model?.attachmentTypes, file.type)
+      )
+      const unreadable = knownFiles.filter(file => !allowedFiles.includes(file))
       const rejected = files.filter(
         file => !ALLOWED_FILE_TYPES.includes(file.type)
       )
@@ -312,6 +322,15 @@ export function ChatPanel({
         toast.error(
           'Some files were not accepted: ' +
             rejected.map(file => file.name).join(', ')
+        )
+      }
+
+      if (unreadable.length > 0) {
+        toast.error(
+          unreadableFilesMessage(
+            model,
+            unreadable.map(file => file.name)
+          )
         )
       }
 
@@ -378,7 +397,7 @@ export function ChatPanel({
         })
       )
     },
-    [chatId, setUploadedFiles, upsertCachedFile]
+    [chatId, modelSelectorData, setUploadedFiles, upsertCachedFile]
   )
 
   const handleAttachNote = useCallback(
@@ -406,6 +425,11 @@ export function ChatPanel({
       ) {
         return false
       }
+      const model = getSelectedModel(modelSelectorData)
+      if (!acceptsAttachment(model?.attachmentTypes, file.mediaType)) {
+        toast.error(unreadableFilesMessage(model, [file.name ?? 'this file']))
+        return false
+      }
       if (remainingAttachmentSlots(uploadedFilesRef.current.length) === 0) {
         toast.error(
           `You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`
@@ -422,7 +446,7 @@ export function ChatPanel({
       toast.success('File attached')
       return true
     },
-    [setUploadedFiles]
+    [modelSelectorData, setUploadedFiles]
   )
 
   // Keeps the dropdown from pulling focus back from the picker's search input

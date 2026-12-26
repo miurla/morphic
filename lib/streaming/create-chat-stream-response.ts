@@ -52,6 +52,7 @@ import {
   isEmptyResponse
 } from './helpers/is-empty-response'
 import { logAPICallErrorDiagnostics } from './helpers/log-api-call-error'
+import { omitUnsupportedAttachments } from './helpers/omit-unsupported-attachments'
 import { persistStreamResults } from './helpers/persist-stream-results'
 import { prepareMessages } from './helpers/prepare-messages'
 import {
@@ -270,7 +271,7 @@ export async function createChatStreamResponse(
         stripSpecFromMessages(messagesWithNonces)
       )
       const messagesWithAttachmentSizes = await resolveAttachmentSizes(
-        messagesWithoutSpec,
+        omitUnsupportedAttachments(messagesWithoutSpec, model),
         userId
       )
       const coldStartHistory = trimColdStartHistory(

@@ -557,4 +557,42 @@ describe('createEphemeralChatStreamResponse', () => {
       }
     })
   })
+
+  it('does not send attachments the model cannot read', async () => {
+    vi.stubEnv('OPENAI_COMPATIBLE_ATTACHMENT_TYPES', 'image')
+    mocks.stream.mockResolvedValue(createFakeResult())
+    const messages = [
+      {
+        id: 'message-id',
+        role: 'user' as const,
+        parts: [
+          {
+            type: 'file' as const,
+            mediaType: 'application/pdf',
+            filename: 'report.pdf',
+            url: 'https://files.example/report.pdf'
+          }
+        ]
+      }
+    ]
+
+    await createEphemeralChatStreamResponse({
+      ...createConfig(),
+      messages,
+      model: { providerId: 'openai-compatible', id: 'a' } as any
+    })
+    await mocks.finishPromise
+    vi.unstubAllEnvs()
+
+    expect(vi.mocked(convertToModelMessages).mock.lastCall?.[0]).toEqual([
+      expect.objectContaining({
+        parts: [
+          {
+            type: 'text',
+            text: expect.stringContaining('Attachment not included')
+          }
+        ]
+      })
+    ])
+  })
 })

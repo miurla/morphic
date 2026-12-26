@@ -295,6 +295,19 @@ describe('fetch-models', () => {
       delete process.env.OPENAI_COMPATIBLE_API_KEY
       delete process.env.OPENAI_COMPATIBLE_PROVIDER_NAME
       delete process.env.OPENAI_COMPATIBLE_MODELS
+      delete process.env.OPENAI_COMPATIBLE_ATTACHMENT_TYPES
+    })
+
+    it('adds the configured attachment types', async () => {
+      mockIsProviderEnabled.mockImplementation(
+        providerId => providerId === 'openai-compatible'
+      )
+      process.env.OPENAI_COMPATIBLE_MODELS = 'model-a,model-b'
+      process.env.OPENAI_COMPATIBLE_ATTACHMENT_TYPES = 'model-b=image'
+
+      const models = await fetchModels.fetchOpenAICompatibleModels()
+      expect(models[0]).not.toHaveProperty('attachmentTypes')
+      expect(models[1]?.attachmentTypes).toEqual(['image'])
     })
 
     it('fetches /v1/models and filters embeddings + audio', async () => {
