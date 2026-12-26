@@ -307,6 +307,34 @@ describe('context-window', () => {
       expect(result[result.length - 1].content).toBe('Latest question')
     })
 
+    test('keeps the only user message when it exceeds the limit by itself', () => {
+      const messages: ModelMessage[] = [
+        createMessage('user', 'Pasted text '.repeat(100))
+      ]
+
+      expect(truncateMessages(messages, 100)).toEqual(messages)
+    })
+
+    test('keeps an oversized latest user message instead of the first one', () => {
+      const messages: ModelMessage[] = [
+        createMessage('user', 'What is the capital of Iraq?'),
+        createMessage('assistant', 'Baghdad.'),
+        createMessage('user', 'Pasted text '.repeat(100))
+      ]
+
+      expect(truncateMessages(messages, 100)).toEqual([messages[2]])
+    })
+
+    test('drops the first user message when only the latest one fits', () => {
+      const messages: ModelMessage[] = [
+        createMessage('user', 'a'.repeat(80)), // 24 tokens
+        createMessage('assistant', 'Response 1'),
+        createMessage('user', 'b'.repeat(320)) // 84 tokens
+      ]
+
+      expect(truncateMessages(messages, 100)).toEqual([messages[2]])
+    })
+
     test('removes assistant messages to keep user messages', () => {
       const messages: ModelMessage[] = [
         createMessage('user', 'Question 1'),
@@ -368,6 +396,8 @@ describe('context-window', () => {
     test('uses resolved attachment estimates while truncating', () => {
       const url = 'https://example.com/large-report.pdf'
       const messages: ModelMessage[] = [
+        createMessage('user', 'Hello'),
+        createMessage('assistant', 'Hi!'),
         {
           role: 'user',
           content: [
@@ -387,7 +417,7 @@ describe('context-window', () => {
           mockModel.id,
           new Map([[url, 400_000]])
         )
-      ).toEqual([])
+      ).toEqual([messages[2]])
     })
 
     test('handles undefined content gracefully', () => {

@@ -348,92 +348,54 @@ export function truncateMessages(
     return []
   }
 
-  // Always try to keep the first user message (initial context)
-  const firstUserIndex = messages.findIndex(m => m.role === 'user')
-  const firstUserMessage = firstUserIndex >= 0 ? messages[firstUserIndex] : null
-
   // Calculate token counts for all messages
-  const messageTokenCounts = messages.map(msg => ({
-    message: msg,
-    tokens: estimateTokenCount(msg.content, modelId, attachmentTokenEstimates)
-  }))
+  const tokenCounts = messages.map(msg =>
+    estimateTokenCount(msg.content, modelId, attachmentTokenEstimates)
+  )
 
   // Calculate total tokens
-  const totalTokens = messageTokenCounts.reduce(
-    (sum, item) => sum + item.tokens,
-    0
-  )
+  const totalTokens = tokenCounts.reduce((sum, tokens) => sum + tokens, 0)
 
   // If under limit, return all messages
   if (totalTokens <= maxTokens) {
     return messages
   }
 
-  // Strategy: Keep first user message + as many recent messages as possible
-  const result: ModelMessage[] = []
+  // Strategy: Keep the latest user message, then the first one, then as many
+  // recent messages as possible
+  const kept = new Set<number>()
   let usedTokens = 0
 
-  // Reserve space for first user message if it exists
-  if (firstUserMessage) {
-    const firstUserTokens = estimateTokenCount(
-      firstUserMessage.content,
-      modelId,
-      attachmentTokenEstimates
-    )
-    if (firstUserTokens < maxTokens * 0.3) {
-      // Don't let first message take more than 30%
-      result.push(firstUserMessage)
-      usedTokens += firstUserTokens
+  // The latest user message is the request to answer. Keep it even when it is
+  // over the limit on its own, so the model never answers an older question.
+  const latestUserIndex = messages.findLastIndex(m => m.role === 'user')
+  if (latestUserIndex >= 0) {
+    kept.add(latestUserIndex)
+    usedTokens += tokenCounts[latestUserIndex]
+  }
+
+  // Keep the first user message (initial context) when there is room for it
+  const firstUserIndex = messages.findIndex(m => m.role === 'user')
+  if (firstUserIndex >= 0 && firstUserIndex !== latestUserIndex) {
+    const tokens = tokenCounts[firstUserIndex]
+    // Don't let first message take more than 30%
+    if (tokens < maxTokens * 0.3 && usedTokens + tokens <= maxTokens) {
+      kept.add(firstUserIndex)
+      usedTokens += tokens
     }
   }
 
   // Add recent messages from the end
-  const recentMessages: ModelMessage[] = []
-
   for (let i = messages.length - 1; i >= 0; i--) {
-    const { message, tokens } = messageTokenCounts[i]
+    if (kept.has(i)) continue
 
-    // Skip if this is the first user message (already added)
-    if (firstUserMessage && i === firstUserIndex) continue
+    if (usedTokens + tokenCounts[i] > maxTokens) break
 
-    if (usedTokens + tokens <= maxTokens) {
-      recentMessages.unshift(message)
-      usedTokens += tokens
-    } else {
-      // Try to at least include the last user message if we haven't
-      if (
-        message.role === 'user' &&
-        recentMessages.length > 0 &&
-        !recentMessages.some(recent => recent.role === 'user')
-      ) {
-        // Remove oldest assistant messages to make room
-        while (recentMessages.length > 0 && usedTokens + tokens > maxTokens) {
-          const removed = recentMessages.shift()
-          if (removed) {
-            usedTokens -= estimateTokenCount(
-              removed.content,
-              modelId,
-              attachmentTokenEstimates
-            )
-          }
-        }
-        if (usedTokens + tokens <= maxTokens) {
-          recentMessages.unshift(message)
-          usedTokens += tokens
-        }
-      }
-      break
-    }
+    kept.add(i)
+    usedTokens += tokenCounts[i]
   }
 
-  // Combine results, ensuring conversation flow
-  if (firstUserMessage && result.length > 0) {
-    // If we kept the first message, add recent ones
-    result.push(...recentMessages)
-  } else {
-    // Otherwise, just use recent messages
-    result.push(...recentMessages)
-  }
+  const result = messages.filter((_, i) => kept.has(i))
 
   // Ensure the result starts with a user message
   while (result.length > 0 && result[0].role !== 'user') {
