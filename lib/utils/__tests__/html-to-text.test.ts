@@ -63,6 +63,8 @@ describe('htmlToText', () => {
   })
 
   it('reads numeric references the way browsers do', () => {
+    // The semicolon is optional.
+    expect(htmlToText('don&#8217t &#x2014 ok')).toBe('don\u2019t \u2014 ok')
     // Windows-1252 punctuation written as a code point.
     expect(htmlToText('it&#146;s &#x96;')).toBe('it\u2019s \u2013')
     expect(htmlToText('&#0;|&#xD800;|&#x110000;')).toBe('\uFFFD|\uFFFD|\uFFFD')

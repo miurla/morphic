@@ -52,7 +52,7 @@ function decodeCodePoint(code: number): string {
 // One pass, so an escaped entity (&amp;lt;) is decoded once and not twice.
 export function decodeEntities(text: string): string {
   return text.replace(
-    /&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi,
+    /&(?:#(\d+);?|#x([\da-f]+);?|([a-z]+);)/gi,
     (entity, decimal?: string, hex?: string, name?: string) => {
       if (name) return NAMED_ENTITIES.get(name.toLowerCase()) ?? entity
       return decodeCodePoint(
