@@ -48,17 +48,24 @@ export const R2_SIGNED_URL_STABILITY_WINDOW_SECONDS =
   )
 
 let _r2Client: S3Client | null = null
+let _presignClient: S3Client | null = null
 
 type SignFilePartUrlsOptions = {
   allowedKeyPrefix?: string
   keylessKeyPrefix?: string
 }
 
-export function getR2Client(): S3Client {
-  if (_r2Client) {
-    return _r2Client
-  }
+/**
+ * Where this server reaches the storage, when that differs from `S3_ENDPOINT`.
+ * It stands in for `S3_ENDPOINT` only, so it means nothing without one.
+ */
+export function getS3InternalEndpoint(): string | undefined {
+  if (!process.env.S3_ENDPOINT) return undefined
 
+  return process.env.S3_INTERNAL_ENDPOINT?.replace(/\/+$/, '') || undefined
+}
+
+function createS3Client(internalEndpoint?: string): S3Client {
   const s3Endpoint = process.env.S3_ENDPOINT?.replace(/\/+$/, '')
   const accountId = process.env.R2_ACCOUNT_ID
   const accessKeyId = process.env.R2_ACCESS_KEY_ID
@@ -76,17 +83,35 @@ export function getR2Client(): S3Client {
     )
   }
 
-  _r2Client = new S3Client({
+  return new S3Client({
     region: 'auto',
-    endpoint: s3Endpoint || `https://${accountId}.r2.cloudflarestorage.com`,
+    endpoint:
+      internalEndpoint ||
+      s3Endpoint ||
+      `https://${accountId}.r2.cloudflarestorage.com`,
     forcePathStyle: !!s3Endpoint,
     credentials: {
       accessKeyId,
       secretAccessKey
     }
   })
+}
 
+/** Client for every request this server sends to the storage itself. */
+export function getR2Client(): S3Client {
+  _r2Client ??= createS3Client(getS3InternalEndpoint())
   return _r2Client
+}
+
+/**
+ * Client for signing URLs, which sends nothing. The signature covers the host,
+ * so it has to be the one browsers use rather than the internal one.
+ */
+function getPresignClient(): S3Client {
+  if (!getS3InternalEndpoint()) return getR2Client()
+
+  _presignClient ??= createS3Client()
+  return _presignClient
 }
 
 export function isObjectStorageConfigured() {
@@ -212,7 +237,7 @@ export async function getSignedFileUrl(
   const signingDate = getStableSigningDate(expiresIn)
 
   return getSignedUrl(
-    getR2Client(),
+    getPresignClient(),
     new GetObjectCommand({
       Bucket: R2_BUCKET_NAME,
       Key: normalizedKey

@@ -70,7 +70,8 @@ const originalEnv = {
   R2_SIGNED_URL_STABILITY_WINDOW_SECONDS:
     process.env.R2_SIGNED_URL_STABILITY_WINDOW_SECONDS,
   R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
-  S3_ENDPOINT: process.env.S3_ENDPOINT
+  S3_ENDPOINT: process.env.S3_ENDPOINT,
+  S3_INTERNAL_ENDPOINT: process.env.S3_INTERNAL_ENDPOINT
 }
 
 async function importR2Client() {
@@ -92,6 +93,7 @@ describe('R2 client', () => {
     delete process.env.R2_SIGNED_URL_STABILITY_WINDOW_SECONDS
     process.env.S3_ENDPOINT = 'https://r2.example.com'
     delete process.env.R2_ACCOUNT_ID
+    delete process.env.S3_INTERNAL_ENDPOINT
   })
 
   afterEach(() => {
@@ -175,6 +177,128 @@ describe('R2 client', () => {
     expect((s3Mocks.getSignedUrl.mock.calls[0][1] as any).input).toEqual({
       Bucket: 'test-bucket',
       Key: 'user-id/file.png'
+    })
+  })
+
+  describe('S3_INTERNAL_ENDPOINT', () => {
+    const clientConfigs = () =>
+      s3Mocks.S3Client.mock.calls.map(
+        call => (call as unknown[])[0] as Record<string, unknown>
+      )
+    /** Endpoint of the client each `send` or `getSignedUrl` call went to. */
+    const endpointOf = (client: unknown) =>
+      clientConfigs()[
+        s3Mocks.S3Client.mock.results.findIndex(r => r.value === client)
+      ].endpoint
+    const sentTo = () => s3Mocks.send.mock.contexts.map(endpointOf)
+
+    it('sends every server request there', async () => {
+      process.env.S3_INTERNAL_ENDPOINT = 'http://s3:9001/'
+      const { deleteObjectsByPrefix, getObjectContentMd5, getR2Client } =
+        await importR2Client()
+
+      // The upload route sends its PutObject through getR2Client.
+      s3Mocks.send.mockResolvedValue({})
+      await getR2Client().send({} as never)
+      await getObjectContentMd5('user-id/file.png')
+      s3Mocks.send.mockResolvedValueOnce({ Contents: [{ Key: 'user-id/a' }] })
+      await deleteObjectsByPrefix('user-id/')
+
+      expect(
+        s3Mocks.send.mock.calls.slice(1).map(([command]) => command)
+      ).toEqual([
+        expect.any(s3Mocks.HeadObjectCommand),
+        expect.any(s3Mocks.ListObjectsV2Command),
+        expect.any(s3Mocks.DeleteObjectsCommand)
+      ])
+      expect(sentTo()).toEqual(Array(4).fill('http://s3:9001'))
+    })
+
+    it('still signs URLs for the public endpoint', async () => {
+      process.env.S3_INTERNAL_ENDPOINT = 'http://s3:9001'
+      const { getR2Client, getSignedFileUrl } = await importR2Client()
+
+      getR2Client()
+      await getSignedFileUrl('user-id/file.png')
+
+      expect(endpointOf(s3Mocks.getSignedUrl.mock.calls[0][0])).toBe(
+        'https://r2.example.com'
+      )
+      const [server, presign] = clientConfigs()
+      expect(presign).toEqual({ ...server, endpoint: 'https://r2.example.com' })
+      expect(server).toMatchObject({ region: 'auto', forcePathStyle: true })
+    })
+
+    it('signs a URL that carries the public origin', async () => {
+      process.env.S3_INTERNAL_ENDPOINT = 'http://s3:9001'
+      const { S3Client, GetObjectCommand } =
+        await vi.importActual<typeof import('@aws-sdk/client-s3')>(
+          '@aws-sdk/client-s3'
+        )
+      const { getSignedUrl } = await vi.importActual<
+        typeof import('@aws-sdk/s3-request-presigner')
+      >('@aws-sdk/s3-request-presigner')
+      s3Mocks.getSignedUrl.mockImplementation((client, command, options) =>
+        getSignedUrl(
+          new S3Client(
+            clientConfigs()[
+              s3Mocks.S3Client.mock.results.findIndex(r => r.value === client)
+            ]
+          ),
+          new GetObjectCommand(command.input),
+          options
+        )
+      )
+      const { getObjectKeyFromSignedUrl, getSignedFileUrl } =
+        await importR2Client()
+
+      const url = await getSignedFileUrl('user-id/my file.png')
+
+      expect(new URL(url).origin).toBe('https://r2.example.com')
+      expect(getObjectKeyFromSignedUrl(url)).toBe('user-id/my file.png')
+      expect(
+        getObjectKeyFromSignedUrl('http://s3:9001/test-bucket/user-id/file.png')
+      ).toBeUndefined()
+    })
+
+    it('uses one client on the public endpoint when unset or blank', async () => {
+      for (const value of [undefined, '']) {
+        s3Mocks.S3Client.mockClear()
+        if (value !== undefined) process.env.S3_INTERNAL_ENDPOINT = value
+        const { getR2Client, getSignedFileUrl } = await importR2Client()
+
+        await getSignedFileUrl('user-id/file.png')
+
+        expect(s3Mocks.getSignedUrl.mock.lastCall?.[0]).toBe(getR2Client())
+        expect(clientConfigs()).toEqual([
+          {
+            region: 'auto',
+            endpoint: 'https://r2.example.com',
+            forcePathStyle: true,
+            credentials: {
+              accessKeyId: 'test-access-key',
+              secretAccessKey: 'test-secret-key'
+            }
+          }
+        ])
+      }
+    })
+
+    it('leaves Cloudflare R2 alone', async () => {
+      delete process.env.S3_ENDPOINT
+      process.env.R2_ACCOUNT_ID = 'account-id'
+      process.env.S3_INTERNAL_ENDPOINT = 'http://s3:9001'
+      const { getR2Client, getSignedFileUrl } = await importR2Client()
+
+      getR2Client()
+      await getSignedFileUrl('user-id/file.png')
+
+      expect(clientConfigs()).toEqual([
+        expect.objectContaining({
+          endpoint: 'https://account-id.r2.cloudflarestorage.com',
+          forcePathStyle: false
+        })
+      ])
     })
   })
 

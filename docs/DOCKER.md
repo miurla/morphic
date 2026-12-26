@@ -77,6 +77,8 @@ Required environment variables:
 - One of: `R2_ACCOUNT_ID` (Cloudflare R2) or `S3_ENDPOINT` (generic S3-compatible)
 - `R2_BUCKET_NAME`
 
+`S3_ENDPOINT` must be reachable from the browser. If the Morphic container cannot reach it, also set `S3_INTERNAL_ENDPOINT` to an address it can reach, such as `http://s3:9001`.
+
 If these are not set, upload is disabled.
 
 ## PostgreSQL Configuration
