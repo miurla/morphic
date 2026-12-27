@@ -1,3 +1,4 @@
+import { DownloadError } from 'ai'
 import { describe, expect, it } from 'vitest'
 
 import { DeterministicPreparationError } from '@/lib/errors/deterministic-preparation-error'
@@ -50,6 +51,26 @@ describe('public error mapping', () => {
     expect(payload.error).toBe(
       'We could not generate a response. Please try again.'
     )
+  })
+
+  it.each([
+    ['an unreachable storage', { cause: new TypeError('fetch failed') }],
+    ['an expired signature', { statusCode: 403, statusText: 'Forbidden' }],
+    ['a missing object', { statusCode: 404, statusText: 'Not Found' }]
+  ])('reports %s as an attachment problem', (_, reason) => {
+    // A presigned URL names a credential, which reads like a provider's
+    // complaint about an API key.
+    const url =
+      'https://s3.example.com/uploads/a.png?X-Amz-Credential=key&X-Amz-Signature=abc'
+
+    const payload = toPublicErrorPayload(new DownloadError({ url, ...reason }))
+
+    expect(payload.code).toBe('attachment_unavailable')
+    expect(payload.type).toBe('general')
+    expect(payload.error).toBe(
+      'We could not load an attached file. Please try again, or attach it again.'
+    )
+    expect(JSON.stringify(payload)).not.toContain('s3.example.com')
   })
 
   it('hides provider API key configuration errors', () => {
@@ -453,6 +474,13 @@ describe('public error round trip', () => {
     ['forbidden', statusError('Forbidden', 403)],
     ['provider_auth', new Error('Incorrect API key provided')],
     ['auth_required', statusError('Unauthorized', 401)],
+    [
+      'attachment_unavailable',
+      new DownloadError({
+        url: 'https://s3.example.com/a.png?X-Amz-Credential=key',
+        cause: new TypeError('fetch failed')
+      })
+    ],
     ['provider_billing', new Error('Billing hard limit has been reached')],
     ['provider_quota', new Error('insufficient_quota')],
     ['rate_limit', statusError('daily limit reached', 429)],
