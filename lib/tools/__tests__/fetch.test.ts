@@ -562,3 +562,59 @@ describe('regular fetch timeout', () => {
     await settled
   })
 })
+
+describe('extraction service timeouts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['Jina', 'test-jina-key'],
+    ['Tavily', '']
+  ])('gives up on a %s response that stalls', async (_, jinaKey) => {
+    vi.stubEnv('CRAWL4AI_BASE_URL', '')
+    vi.stubEnv('JINA_API_KEY', jinaKey)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const controller = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(controller.signal)
+    // Headers arrive, the body never does.
+    const fetchMock = vi.fn(
+      async (_input: string, init?: RequestInit) =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              init?.signal?.addEventListener('abort', () =>
+                stream.error(init.signal?.reason)
+              )
+            }
+          })
+        )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = fetchTool.execute?.(
+      { url, type: 'api' },
+      { toolCallId: 'fetch', messages: [], context: {} }
+    )
+    const iterator = (result as AsyncIterable<unknown>)[Symbol.asyncIterator]()
+    await iterator.next()
+    const pending = iterator.next()
+    const failure = expect(pending).rejects.toMatchObject({
+      originalMessage: 'The operation was aborted due to timeout'
+    })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    // What AbortSignal.timeout aborts with; this DOM's DOMException is no Error.
+    controller.abort(
+      Object.assign(new Error('The operation was aborted due to timeout'), {
+        name: 'TimeoutError'
+      })
+    )
+
+    await failure
+    expect(timeout).toHaveBeenCalledWith(60000)
+  })
+})

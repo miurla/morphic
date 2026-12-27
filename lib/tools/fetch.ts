@@ -18,6 +18,8 @@ import { logToolPayload } from '@/lib/utils/usage-logging'
 
 const CONTENT_CHARACTER_LIMIT = 50000
 const TITLE_CHARACTER_LIMIT = 100
+// Matches the crawl4ai PDF pass: extraction services render pages and read PDFs.
+const EXTRACTION_TIMEOUT_MS = 60000
 
 // The model sometimes fills this argument with a description of what it wants
 // rather than an address, so nothing downstream can assume it is one. Parsing
@@ -118,7 +120,8 @@ async function fetchJinaReaderData(url: string): Promise<SearchResultsType> {
       headers: {
         Accept: 'application/json',
         'X-With-Generated-Alt': 'true'
-      }
+      },
+      signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS)
     })
     const json = await response.json()
     if (!json.data || json.data.length === 0) {
@@ -152,7 +155,8 @@ async function fetchTavilyExtractData(url: string): Promise<SearchResultsType> {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ api_key: apiKey, urls: [url] })
+      body: JSON.stringify({ api_key: apiKey, urls: [url] }),
+      signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS)
     })
     const json = await response.json()
     if (!json.results || json.results.length === 0) {
