@@ -508,3 +508,46 @@ describe('crawl4ai extraction', () => {
     await expect(runCrawl4ai()).rejects.toThrow('Blocked fetch URL.')
   })
 })
+
+describe('regular fetch timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('times out when the body stalls after the headers arrive', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: unknown, init?: RequestInit) => {
+        // Never closes on its own; like the platform fetch, only an abort
+        // of the request signal ends a pending body read.
+        const body = new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () =>
+              controller.error(init.signal?.reason)
+            )
+          }
+        })
+        return new Response(body, {
+          headers: { 'content-type': 'text/html' }
+        })
+      })
+    )
+
+    const result = fetchTool.execute?.(
+      { url, type: 'regular' },
+      { toolCallId: 'fetch', messages: [], context: {} }
+    )
+    const iterator = (result as AsyncIterable<unknown>)[Symbol.asyncIterator]()
+    await iterator.next()
+
+    const settled = expect(iterator.next()).rejects.toThrow(
+      'Request timeout after 10 seconds'
+    )
+    await vi.advanceTimersByTimeAsync(10000)
+    await settled
+  })
+})
