@@ -124,6 +124,37 @@ describe('POST /api/upload', () => {
     expect(dbActions.createLibraryFile).toHaveBeenCalled()
   })
 
+  it('refuses an oversized body before parsing it', async () => {
+    const request = uploadRequest()
+    request.formData = vi.fn()
+    request.headers = new Headers({
+      'content-type': 'multipart/form-data; boundary=x',
+      'content-length': String(11 * 1024 * 1024)
+    })
+
+    const response = await POST(request)
+
+    expect(response.status).toBe(413)
+    expect((await response.json()).error).toBe('File too large (max 5MB)')
+    expect(request.formData).not.toHaveBeenCalled()
+  })
+
+  it('judges the file itself when only the framing exceeds the limit', async () => {
+    const limit = 5 * 1024 * 1024
+    const withLength = (bytes: number) => {
+      const request = uploadRequest(bytes)
+      request.headers = new Headers({
+        'content-type': 'multipart/form-data; boundary=x',
+        'content-length': String(bytes + 500)
+      })
+      return request
+    }
+    vi.mocked(dbActions.findChatFileCandidates).mockResolvedValue([])
+
+    expect((await POST(withLength(limit))).status).toBe(200)
+    expect((await POST(withLength(limit + 1))).status).toBe(413)
+  })
+
   it('uploads when nothing matches', async () => {
     vi.mocked(dbActions.findChatFileCandidates).mockResolvedValue([])
 

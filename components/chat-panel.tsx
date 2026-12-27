@@ -37,7 +37,9 @@ import type { ModelSelectorData } from '@/lib/types/model-selector'
 import type { SearchMode } from '@/lib/types/search'
 import { cn } from '@/lib/utils'
 import {
+  FILE_TOO_LARGE_MESSAGE,
   MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_UPLOAD_FILE_SIZE,
   remainingAttachmentSlots
 } from '@/lib/utils/attachment-limits'
 import {
@@ -315,13 +317,24 @@ export function ChatPanel({
         )
       }
 
+      const tooLarge = allowedFiles.filter(
+        file => file.size > MAX_UPLOAD_FILE_SIZE
+      )
+      if (tooLarge.length > 0) {
+        toast.error(
+          `${FILE_TOO_LARGE_MESSAGE}: ` +
+            tooLarge.map(file => file.name).join(', ')
+        )
+      }
+      const sizedFiles = allowedFiles.filter(file => !tooLarge.includes(file))
+
       const slots = remainingAttachmentSlots(uploadedFilesRef.current.length)
-      if (allowedFiles.length > slots) {
+      if (sizedFiles.length > slots) {
         toast.error(
           `You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`
         )
       }
-      const validFiles = allowedFiles.slice(0, slots)
+      const validFiles = sizedFiles.slice(0, slots)
 
       if (validFiles.length === 0) return
 

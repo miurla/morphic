@@ -3,7 +3,11 @@ import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { UploadedFile } from '@/lib/types'
-import { MAX_ATTACHMENTS_PER_MESSAGE } from '@/lib/utils/attachment-limits'
+import {
+  FILE_TOO_LARGE_MESSAGE,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_UPLOAD_FILE_SIZE
+} from '@/lib/utils/attachment-limits'
 
 type UseFileDropzoneProps = {
   uploadedFiles: UploadedFile[]
@@ -50,13 +54,22 @@ export function useFileDropzone({
         )
       }
 
-      const total = uploadedFiles.length + allowed.length
+      const tooLarge = allowed.filter(file => file.size > MAX_UPLOAD_FILE_SIZE)
+      if (tooLarge.length > 0) {
+        toast.error(
+          `${FILE_TOO_LARGE_MESSAGE}: ` + tooLarge.map(f => f.name).join(', ')
+        )
+      }
+      const accepted = allowed.filter(file => !tooLarge.includes(file))
+      if (accepted.length === 0) return
+
+      const total = uploadedFiles.length + accepted.length
       if (total > maxFiles) {
         toast.error(`You can attach up to ${maxFiles} files per message.`)
         return
       }
 
-      const initialFiles: UploadedFile[] = allowed.map(file => ({
+      const initialFiles: UploadedFile[] = accepted.map(file => ({
         file,
         status: 'uploading'
       }))

@@ -1,4 +1,6 @@
 export const MAX_ATTACHMENTS_PER_MESSAGE = 3
+export const MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+export const FILE_TOO_LARGE_MESSAGE = 'File too large (max 5MB)'
 
 export function countFileParts(message: unknown): number {
   if (typeof message !== 'object' || message === null) return 0
