@@ -4,23 +4,61 @@ const IMAGE_ALT_CHARACTER_LIMIT = 80
 // footers stay: pricing footnotes and spec tables are often placed there.
 const DROPPED_ELEMENTS = new Set(['noscript', 'svg', 'template', 'nav'])
 
-const ENTITIES: Record<string, string> = {
-  nbsp: ' ',
-  '#160': ' ',
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  '#39': "'",
-  '#x27': "'"
+// The markup escapes plus the punctuation and symbols common in prose. Other
+// named entities are left as written.
+const NAMED_ENTITIES = new Map([
+  ['nbsp', ' '],
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['lsquo', '\u2018'],
+  ['rsquo', '\u2019'],
+  ['ldquo', '\u201C'],
+  ['rdquo', '\u201D'],
+  ['laquo', '\u00AB'],
+  ['raquo', '\u00BB'],
+  ['ndash', '\u2013'],
+  ['mdash', '\u2014'],
+  ['hellip', '\u2026'],
+  ['bull', '\u2022'],
+  ['middot', '\u00B7'],
+  ['copy', '\u00A9'],
+  ['reg', '\u00AE'],
+  ['trade', '\u2122'],
+  ['deg', '\u00B0'],
+  ['times', '\u00D7'],
+  ['cent', '\u00A2'],
+  ['pound', '\u00A3'],
+  ['yen', '\u00A5'],
+  ['euro', '\u20AC']
+])
+
+function decodeCodePoint(code: number): string {
+  // The same plain space as &nbsp;.
+  if (code === 0xa0) return ' '
+
+  // HTML reads this range as Windows-1252, where &#146; is an apostrophe.
+  if (code >= 0x80 && code <= 0x9f) {
+    return new TextDecoder('windows-1252').decode(Uint8Array.of(code))
+  }
+
+  const isValid =
+    code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+  return isValid ? String.fromCodePoint(code) : '\uFFFD'
 }
 
 // One pass, so an escaped entity (&amp;lt;) is decoded once and not twice.
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text.replace(
-    /&(nbsp|#160|amp|lt|gt|quot|apos|#39|#x27);/gi,
-    (_, name: string) => ENTITIES[name.toLowerCase()]
+    /&(?:#(\d+);?|#x([\da-f]+);?|([a-z]+);)/gi,
+    (entity, decimal?: string, hex?: string, name?: string) => {
+      if (name) return NAMED_ENTITIES.get(name.toLowerCase()) ?? entity
+      return decodeCodePoint(
+        decimal ? parseInt(decimal, 10) : parseInt(hex ?? '', 16)
+      )
+    }
   )
 }
 
