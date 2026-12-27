@@ -87,6 +87,27 @@ describe('domain filter input normalization', () => {
     )
   })
 
+  it('ignores non-string entries instead of throwing', () => {
+    for (const entry of [
+      null,
+      undefined,
+      123,
+      {},
+      ['x.com'],
+      true,
+      Symbol('x')
+    ]) {
+      const domains = [entry, 'example.com'] as unknown as string[]
+      expect(normalizeDomains(domains)).toEqual(['example.com'])
+      expect(addSiteOperators('owls', domains, [])).toBe(
+        'owls site:example.com'
+      )
+      expect(filterByDomain(results, domains, [])).toEqual(
+        toResults('example.com', 'docs.example.com')
+      )
+    }
+  })
+
   it('filters results by included URL entries', () => {
     expect(filterByDomain(results, ['https://example.com'], [])).toEqual([
       toResults('example.com', 'docs.example.com')[0],
