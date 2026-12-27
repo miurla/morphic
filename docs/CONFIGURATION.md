@@ -174,7 +174,7 @@ SEARXNG_LIMITER=false
   - `basic`: Standard search
   - `advanced`: Includes content crawling and relevance scoring
 - `SEARXNG_CRAWL_MULTIPLIER`: In advanced mode, determines how many results to crawl
-  - Example: If `MAX_RESULTS=10` and `CRAWL_MULTIPLIER=4`, up to 40 results will be crawled
+  - Example: If a search asks for 10 results and `SEARXNG_CRAWL_MULTIPLIER=4`, up to 40 results will be crawled
 
 #### Customizing SearXNG
 
@@ -285,11 +285,14 @@ Password reset requires SMTP and `BETTER_AUTH_URL`. Without them the forgot-pass
 ```bash
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
+SMTP_SECURE=false
 SMTP_USER=smtp-user
 SMTP_PASSWORD=smtp-password
 EMAIL_FROM="Morphic <morphic@example.com>"
 BETTER_AUTH_URL=https://morphic.example.com
 ```
+
+Set `SMTP_SECURE=true` if your server expects TLS from the start of the connection, which is usual on port 465. Leave it unset or `false` for port 587, where the connection is upgraded with STARTTLS when the server supports it.
 
 With SMTP configured, password-reset emails are sent and invitation links are additionally emailed to invitees.
 

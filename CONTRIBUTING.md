@@ -51,7 +51,7 @@ We use conventional commits. Examples:
 
 ### Development Setup
 
-Follow the [Quickstart](README.md#-quickstart) guide in the README to set up your development environment.
+Follow the [Local Development](README.md#local-development) guide in the README to set up your development environment.
 
 ## License
 
