@@ -256,6 +256,7 @@ export async function createChatStreamResponse(
         modelConfig: model,
         chatId,
         searchMode,
+        abortSignal,
         citationLabelSeed: nextCitationLabelNumber(messagesToModel),
         currentDraft,
         spaceInstructions,

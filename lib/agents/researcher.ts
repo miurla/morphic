@@ -7,6 +7,7 @@ import type {
 } from '@/lib/types/agent'
 import { type Model } from '@/lib/types/models'
 
+import { downloadModelFiles } from '../storage/model-download'
 import { createDraftTools } from '../tools/draft'
 import { createFetchTool } from '../tools/fetch'
 import { createQuestionTool } from '../tools/question'
@@ -85,7 +86,8 @@ function wrapSearchToolForQuickMode<
 }
 
 // Enhanced researcher function with improved type safety using ToolLoopAgent
-// Note: abortSignal should be passed to agent.stream() or agent.generate() calls, not to the agent constructor
+// Note: abortSignal should be passed to agent.stream() or agent.generate() calls, not to the agent constructor.
+// The one taken here only reaches attachment downloads, which the SDK leaves out.
 export function createResearcher({
   model,
   modelConfig,
@@ -94,7 +96,8 @@ export function createResearcher({
   citationLabelSeed,
   currentDraft = null,
   alternativesOnly = false,
-  spaceInstructions = ''
+  spaceInstructions = '',
+  abortSignal
 }: {
   model: string
   modelConfig?: Model
@@ -104,6 +107,7 @@ export function createResearcher({
   currentDraft?: DraftVersion | null
   alternativesOnly?: boolean
   spaceInstructions?: string
+  abortSignal?: AbortSignal
 }) {
   try {
     // Date only: a second-precision timestamp sits at the head of the prompt
@@ -201,6 +205,12 @@ export function createResearcher({
         return undefined
       },
       ...(providerOptions && { providerOptions }),
+      // Left out otherwise, so the SDK keeps its default.
+      ...(process.env.S3_ENDPOINT && {
+        experimental_download: (
+          files: Parameters<typeof downloadModelFiles>[0]
+        ) => downloadModelFiles(files, abortSignal)
+      }),
       runtimeContext: {
         modelId: model,
         agentType: 'researcher',

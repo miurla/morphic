@@ -545,6 +545,7 @@ R2_ACCESS_KEY_ID=[YOUR_ACCESS_KEY]
 R2_SECRET_ACCESS_KEY=[YOUR_SECRET_KEY]
 R2_ACCOUNT_ID=[YOUR_ACCOUNT_ID]  # For Cloudflare R2
 # S3_ENDPOINT=[YOUR_S3_ENDPOINT]  # Optional: generic S3-compatible endpoint
+# S3_INTERNAL_ENDPOINT=http://s3:9001  # Optional: how this server reaches S3_ENDPOINT's storage
 R2_BUCKET_NAME=[YOUR_BUCKET_NAME]
 # Optional: signed GET URL lifetime in seconds (default: 3600)
 R2_SIGNED_URL_EXPIRES_SECONDS=3600
@@ -555,6 +556,16 @@ R2_SIGNED_URL_STABILITY_WINDOW_SECONDS=900
 ```
 
 If storage variables are not configured, `/api/upload` returns `400` and uploads are disabled.
+
+`S3_ENDPOINT` is the address browsers use, and signed URLs always carry it. If the
+server cannot reach that address, for example because storage runs in a container behind
+a reverse proxy, set `S3_INTERNAL_ENDPOINT` to one it can reach. Everything the server
+sends to storage then goes there. It only applies together with `S3_ENDPOINT`, and both
+must lead to the same storage and serve objects under the same path.
+
+Storage on a private address works without `FETCH_ALLOW_PRIVATE_NETWORK`: the server
+reads attachments from the configured bucket for models that cannot fetch URLs, and any
+other private address stays refused.
 
 Attachments are re-sent to the model on every turn, and an image costs thousands of
 input tokens, so long conversations spend most of their context re-reading pictures
