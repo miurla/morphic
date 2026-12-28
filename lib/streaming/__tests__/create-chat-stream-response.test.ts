@@ -86,6 +86,7 @@ import { loadChat } from '@/lib/actions/chat'
 import { SPACE_NOTE } from '@/lib/agents/prompts/space-instructions'
 import { researcher } from '@/lib/agents/researcher'
 import { DeterministicPreparationError } from '@/lib/errors/deterministic-preparation-error'
+import { serializePublicError } from '@/lib/errors/public-error'
 import { serializeToolFailure, ToolFailureError } from '@/lib/errors/tool-error'
 import { createChatStreamResponse } from '@/lib/streaming/create-chat-stream-response'
 import { describeStreamError } from '@/lib/streaming/helpers/describe-stream-error'
@@ -615,6 +616,31 @@ describe('createChatStreamResponse', () => {
         history
       )
     })
+
+    it.each([
+      [404, 1],
+      [503, 0]
+    ])(
+      'judges a storage %s by the original error, not by its public copy',
+      async (statusCode, times) => {
+        const error = Object.assign(new Error('Failed to download'), {
+          name: 'AI_DownloadError',
+          statusCode
+        })
+        vi.mocked(prepareMessages).mockResolvedValueOnce(history)
+        mocks.stream.mockImplementation(async (options: StreamOptions) => {
+          options.onError({ error })
+          return createFakeResult(false, [{ type: 'step-start' }], {
+            error: new Error(serializePublicError(error))
+          })
+        })
+
+        await createChatStreamResponse(createConfig())
+        await mocks.finishPromise
+
+        expect(recordFailedTurn).toHaveBeenCalledTimes(times)
+      }
+    )
 
     it('does not record a stopped turn', async () => {
       await runTurn({ isAborted: true })

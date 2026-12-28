@@ -155,6 +155,9 @@ export async function createChatStreamResponse(
     let hasToolFailure = false
     let hasEmptyResponse = false
     let streamError: unknown
+    // The SDK reports a failure again as the text sent to the client, which has
+    // lost the status of the original error.
+    let firstStreamError: unknown
     // The agent stream call is preparation until its first generation starts.
     let streamErrorPhase: StreamErrorPhase = 'preparation'
     let streamErrorStage: StreamErrorStage = 'prepare-messages'
@@ -368,6 +371,7 @@ export async function createChatStreamResponse(
             hasToolFailure = true
           } else {
             hasStreamError = true
+            firstStreamError ??= error
           }
           streamError = error
           streamErrorWasCancelled = abortSignal?.aborted ?? false
@@ -441,7 +445,7 @@ export async function createChatStreamResponse(
             if (
               failedWithoutContent &&
               !streamErrorWasCancelled &&
-              mayBeAttachmentFailure(messagesToModel, streamError)
+              mayBeAttachmentFailure(messagesToModel, firstStreamError)
             ) {
               await recordFailedTurn(context, messagesToModel)
             }
@@ -476,6 +480,7 @@ export async function createChatStreamResponse(
           }
 
           hasStreamError = true
+          firstStreamError ??= error
           logAPICallErrorDiagnostics(error)
           console.error('Stream response error:', error)
           const latestUserMessage = modelMessages.findLast(

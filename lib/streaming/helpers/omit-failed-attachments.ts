@@ -77,7 +77,7 @@ export function omitFailedAttachments(
               type: 'text' as const,
               text: `[Attachment not included: ${describeAttachment(
                 part as FilePartLike
-              )}. The selected model failed to respond when it was sent. If the request depends on it, tell the user.]`
+              )}. The selected model returned an error when it was sent, so it may not support this type of file, and attaching it again would probably fail too. If the request depends on it, tell the user they can paste its content as text or select another model.]`
             }
           : part
       )

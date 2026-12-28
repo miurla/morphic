@@ -7,17 +7,25 @@ import type { UIMessageMetadata } from '@/lib/types/ai'
  * Whether a failed turn is worth remembering against the attachments it sent.
  *
  * A provider rarely says that a file is what it choked on, so any failure
- * counts, except a rate limit: it says nothing about the request and clears by
- * itself.
+ * counts, except the ones known to say nothing about the model and the file: a
+ * rate limit, and storage that could not be read, unless the file is gone and
+ * would fail every later turn too.
  */
 export function mayBeAttachmentFailure(
   messages: UIMessage[],
   error: unknown
 ): boolean {
-  return (
-    messages.some(message => message.parts.some(p => p.type === 'file')) &&
-    toPublicErrorPayload(error).type !== 'rate-limit'
-  )
+  if (!messages.some(message => message.parts.some(p => p.type === 'file'))) {
+    return false
+  }
+
+  const { code, type } = toPublicErrorPayload(error)
+  if (code === 'attachment_unavailable') {
+    const { statusCode } = error as { statusCode?: number }
+    return statusCode === 404 || statusCode === 410
+  }
+
+  return type !== 'rate-limit'
 }
 
 export function getFailedModelIds(metadata: unknown): string[] {

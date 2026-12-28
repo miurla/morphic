@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai'
+import { DownloadError, type UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 
 import { addFailedModelId, mayBeAttachmentFailure } from '../failed-turn'
@@ -35,6 +35,18 @@ describe('mayBeAttachmentFailure', () => {
     })
 
     expect(mayBeAttachmentFailure([file], error)).toBe(false)
+  })
+
+  it('does not count storage that could not be read, unless the file is gone', () => {
+    const url = 'https://uploads.example.com/a.pdf'
+    const failure = (options: { statusCode?: number; cause?: unknown }) =>
+      mayBeAttachmentFailure([file], new DownloadError({ url, ...options }))
+
+    expect(failure({ cause: new Error('getaddrinfo ENOTFOUND') })).toBe(false)
+    expect(failure({ statusCode: 403 })).toBe(false)
+    expect(failure({ statusCode: 503 })).toBe(false)
+    expect(failure({ statusCode: 404 })).toBe(true)
+    expect(failure({ statusCode: 410 })).toBe(true)
   })
 })
 
