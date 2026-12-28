@@ -2,10 +2,15 @@
 // a domain list lacks a valid suffix, and they match no hostname. Entries are
 // first resolved to an ASCII hostname so internationalized domains survive.
 const VALID_DOMAIN_PATTERN = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/
+const SCHEME_PREFIX_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i
 
 const toAsciiHostname = (domain: string): string => {
   try {
-    return new URL(`https://${domain.trim()}`).hostname
+    // Strip a URL scheme before prepending https:// so entries like
+    // `https://example.com` resolve to the host instead of `https`, and drop
+    // the root dot on FQDNs like `example.com.` so the suffix survives.
+    const bare = domain.trim().replace(SCHEME_PREFIX_PATTERN, '')
+    return new URL(`https://${bare}`).hostname.replace(/\.$/, '')
   } catch {
     return ''
   }

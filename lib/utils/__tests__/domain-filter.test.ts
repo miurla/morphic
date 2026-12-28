@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { addSiteOperators, filterByDomain } from '../domain-filter'
+import {
+  addSiteOperators,
+  filterByDomain,
+  normalizeDomains
+} from '../domain-filter'
 
 const toResults = (...hosts: string[]) =>
   hosts.map(host => ({ url: `https://${host}/page` }))
@@ -46,5 +50,74 @@ describe('addSiteOperators', () => {
     expect(
       addSiteOperators('owls', ['a.com', 'b.com'], ['c.a.com', 'd.b.com'])
     ).toBe('owls (site:a.com OR site:b.com) -site:c.a.com -site:d.b.com')
+  })
+
+  it('adds site operators for URL entries and trailing-dot exclusions', () => {
+    expect(
+      addSiteOperators(
+        'owls',
+        ['https://example.com'],
+        ['other.net.', 'http://spam.org/path']
+      )
+    ).toBe('owls site:example.com -site:other.net -site:spam.org')
+  })
+})
+
+describe('domain filter input normalization', () => {
+  const results = toResults(
+    'example.com',
+    'docs.example.com',
+    'other.net',
+    'example.com.test'
+  )
+
+  it('normalizes scheme-prefixed entries in domain lists', () => {
+    expect(
+      normalizeDomains([
+        'https://Example.COM',
+        'http://sub.example.org/docs',
+        'https://*.Example.COM'
+      ])
+    ).toEqual(['example.com', 'sub.example.org', '*.example.com'])
+  })
+
+  it('normalizes trailing-dot FQDNs and still drops bare labels', () => {
+    expect(normalizeDomains(['arxiv.org.', 'https://edu', 'https://'])).toEqual(
+      ['arxiv.org']
+    )
+  })
+
+  it('ignores non-string entries instead of throwing', () => {
+    for (const entry of [
+      null,
+      undefined,
+      123,
+      {},
+      ['x.com'],
+      true,
+      Symbol('x')
+    ]) {
+      const domains = [entry, 'example.com'] as unknown as string[]
+      expect(normalizeDomains(domains)).toEqual(['example.com'])
+      expect(addSiteOperators('owls', domains, [])).toBe(
+        'owls site:example.com'
+      )
+      expect(filterByDomain(results, domains, [])).toEqual(
+        toResults('example.com', 'docs.example.com')
+      )
+    }
+  })
+
+  it('filters results by included URL entries', () => {
+    expect(filterByDomain(results, ['https://example.com'], [])).toEqual([
+      toResults('example.com', 'docs.example.com')[0],
+      toResults('example.com', 'docs.example.com')[1]
+    ])
+  })
+
+  it('filters results by excluded URL and trailing-dot entries', () => {
+    expect(
+      filterByDomain(results, [], ['https://example.com', 'other.net.'])
+    ).toEqual(toResults('example.com.test'))
   })
 })

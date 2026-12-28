@@ -212,4 +212,14 @@ describe('TavilySearchProvider domains', () => {
     expect(body.query).toBe('example.com')
     expect(body.include_domains).toEqual(['example.com'])
   })
+
+  it('normalizes URL and trailing-dot entries before calling Tavily', async () => {
+    const body = await searchAndReadBody(
+      ['https://arxiv.org'],
+      ['https://pinterest.com/', 'example.net.']
+    )
+
+    expect(body.include_domains).toEqual(['arxiv.org'])
+    expect(body.exclude_domains).toEqual(['pinterest.com', 'example.net'])
+  })
 })
