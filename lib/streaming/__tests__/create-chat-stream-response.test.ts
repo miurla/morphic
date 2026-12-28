@@ -59,6 +59,10 @@ vi.mock('@/lib/streaming/helpers/persist-stream-results', () => ({
   persistStreamResults: vi.fn(async () => undefined)
 }))
 
+vi.mock('@/lib/streaming/helpers/record-failed-turn', () => ({
+  recordFailedTurn: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/lib/streaming/helpers/resolve-chat-space', () => ({
   resolveChatSpace: vi.fn(async () => ({ spaceId: null, space: null }))
 }))
@@ -88,6 +92,7 @@ import { describeStreamError } from '@/lib/streaming/helpers/describe-stream-err
 import { EMPTY_RESPONSE_STATUS_MESSAGE } from '@/lib/streaming/helpers/is-empty-response'
 import { persistStreamResults } from '@/lib/streaming/helpers/persist-stream-results'
 import { prepareMessages } from '@/lib/streaming/helpers/prepare-messages'
+import { recordFailedTurn } from '@/lib/streaming/helpers/record-failed-turn'
 import { resolveChatSpace } from '@/lib/streaming/helpers/resolve-chat-space'
 import { getMaxAllowedTokens } from '@/lib/utils/context-window'
 
@@ -561,6 +566,86 @@ describe('createChatStreamResponse', () => {
 
     expect(onZeroPartError).toHaveBeenCalledOnce()
     expect(vi.mocked(persistStreamResults).mock.calls[0]?.[0]).toBeNull()
+  })
+
+  describe('with an attachment in the chat', () => {
+    const file = {
+      type: 'file',
+      mediaType: 'application/pdf',
+      filename: 'report.pdf',
+      url: 'https://uploads.example.com/report.pdf'
+    }
+    const history = [
+      {
+        id: 'with-file',
+        role: 'user',
+        parts: [file],
+        metadata: { failedModelIds: ['openai:gpt-4o-mini'] }
+      },
+      { id: 'latest', role: 'user', parts: [{ type: 'text', text: 'hello' }] }
+    ] as any[]
+
+    async function runTurn({
+      error,
+      parts = [{ type: 'step-start' }],
+      messages = history,
+      isAborted = false,
+      abortSignal
+    }: {
+      error?: Error
+      parts?: Array<{ type: string; text?: string }>
+      messages?: any[]
+      isAborted?: boolean
+      abortSignal?: AbortSignal
+    }) {
+      vi.mocked(prepareMessages).mockResolvedValueOnce(messages)
+      mocks.stream.mockImplementation(async (options: StreamOptions) => {
+        if (error) options.onError({ error })
+        return createFakeResult(isAborted, parts)
+      })
+      await createChatStreamResponse(createConfig(abortSignal))
+      await mocks.finishPromise
+    }
+
+    it('records a turn that failed without an answer', async () => {
+      await runTurn({ error: new Error('Bad Request') })
+
+      expect(recordFailedTurn).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ modelId: 'openai:gpt-4o-mini' }),
+        history
+      )
+    })
+
+    it('does not record a stopped turn', async () => {
+      await runTurn({ isAborted: true })
+      await runTurn({
+        error: new Error('Failed to download'),
+        abortSignal: createAbortedSignal()
+      })
+
+      expect(recordFailedTurn).not.toHaveBeenCalled()
+    })
+
+    it('does not record an answered turn, a partial answer or a chat without files', async () => {
+      const text = [{ type: 'text', text: 'Answer' }]
+      await runTurn({ parts: text })
+      await runTurn({ error: new Error('Bad Request'), parts: text })
+      await runTurn({
+        error: new Error('Bad Request'),
+        messages: [history[1]]
+      })
+
+      expect(recordFailedTurn).not.toHaveBeenCalled()
+    })
+
+    it('leaves out a file the model failed with', async () => {
+      await runTurn({ parts: [{ type: 'text', text: 'Answer' }] })
+
+      const sent = vi.mocked(convertToModelMessages).mock.calls[0][0]
+      expect(sent[0].parts).toEqual([
+        { type: 'text', text: expect.stringContaining('report.pdf') }
+      ])
+    })
   })
 
   it('still saves the partial answer of a turn that failed mid-answer', async () => {

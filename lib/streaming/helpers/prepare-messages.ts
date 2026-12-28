@@ -13,15 +13,28 @@ import {
   getUserFileObjectKeyPrefix,
   signFilePartUrls
 } from '@/lib/storage/r2-client'
+import type { UIMessageMetadata } from '@/lib/types/ai'
 import {
   countFileParts,
   MAX_ATTACHMENTS_PER_MESSAGE
 } from '@/lib/utils/attachment-limits'
+import { getFailedModelIds } from '@/lib/utils/failed-turn'
 import { perfLog, perfTime } from '@/lib/utils/perf-logging'
 
 import type { StreamContext } from './types'
 
 const DEFAULT_CHAT_TITLE = 'Untitled'
+
+/** The client's copy of a message lacks the failures recorded on the server. */
+function keepFailedModelIds(message: UIMessage, saved: UIMessage): UIMessage {
+  const failedModelIds = getFailedModelIds(saved.metadata)
+  if (failedModelIds.length === 0) return message
+
+  return {
+    ...message,
+    metadata: { ...(message.metadata as UIMessageMetadata), failedModelIds }
+  }
+}
 
 export async function prepareMessages(
   context: StreamContext,
@@ -92,7 +105,9 @@ export async function prepareMessages(
       // Use in-memory messages instead of re-fetching
       const messagesBeforeTarget = currentChat.messages.slice(0, messageIndex)
       const editedMessage =
-        message && message.id === messageId ? message : targetMessage
+        message && message.id === messageId
+          ? keepFailedModelIds(message, targetMessage)
+          : targetMessage
       return [...messagesBeforeTarget, editedMessage]
     }
   } else {

@@ -16,6 +16,8 @@ export interface UIMessageMetadata {
   feedbackScore?: number | null
   searchMode?: SearchMode
   modelId?: string
+  // On a user message: the models that failed to answer it
+  failedModelIds?: string[]
   [key: string]: any
 }
 

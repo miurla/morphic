@@ -6,7 +6,12 @@ import { ChatInit, DefaultChatTransport } from 'ai'
 import { getDistinctId } from '@/lib/analytics/posthog-client'
 import { generateId } from '@/lib/db/schema'
 import type { ChatSpace } from '@/lib/spaces/space'
-import type { UIMessage } from '@/lib/types/ai'
+import { hasResponseContentPart } from '@/lib/streaming/helpers/has-response-content'
+import type { UIMessage, UIMessageMetadata } from '@/lib/types/ai'
+import {
+  addFailedModelId,
+  mayBeAttachmentFailure
+} from '@/lib/utils/failed-turn'
 
 export type ChatHandlers = Pick<ChatInit<UIMessage>, 'onFinish' | 'onError'>
 export type ChatEntry = {
@@ -29,6 +34,29 @@ export type ChatEntry = {
 
 const busy = (entry: ChatEntry) =>
   entry.chat.status === 'submitted' || entry.chat.status === 'streaming'
+
+function markFailedTurn(
+  messages: UIMessage[],
+  response: UIMessage,
+  error: unknown
+): UIMessage[] {
+  // Set once the turn has reached the model, unlike a refused request
+  const modelId = (response.metadata as UIMessageMetadata | undefined)?.modelId
+  if (
+    !modelId ||
+    hasResponseContentPart(response) ||
+    !mayBeAttachmentFailure(messages, error)
+  ) {
+    return messages
+  }
+
+  const index = messages.findLastIndex(message => message.role === 'user')
+  return messages.map((message, i) =>
+    i === index
+      ? { ...message, metadata: addFailedModelId(message.metadata, modelId) }
+      : message
+  )
+}
 
 export class ChatStore {
   private entries = new Map<string, ChatEntry>()
@@ -132,6 +160,14 @@ export class ChatStore {
           }
         }),
         onFinish: event => {
+          // The server has no copy of a guest chat to record a failure on
+          if (options.isGuest && event.isError && !event.isDisconnect) {
+            entry.chat.messages = markFailedTurn(
+              entry.chat.messages,
+              event.message,
+              entry.chat.error
+            )
+          }
           if (this.entries.get(id) === entry) {
             if (event.isAbort || event.isError) this.invalidate(id)
             else this.markVerified(id)

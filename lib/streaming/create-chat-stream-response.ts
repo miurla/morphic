@@ -19,6 +19,7 @@ import {
   serializeToolFailure
 } from '@/lib/errors/tool-error'
 import { nextCitationLabelNumber } from '@/lib/utils/citation'
+import { mayBeAttachmentFailure } from '@/lib/utils/failed-turn'
 import { isTracingEnabled } from '@/lib/utils/telemetry'
 
 import { loadChat } from '../actions/chat'
@@ -52,8 +53,10 @@ import {
   isEmptyResponse
 } from './helpers/is-empty-response'
 import { logAPICallErrorDiagnostics } from './helpers/log-api-call-error'
+import { omitFailedAttachments } from './helpers/omit-failed-attachments'
 import { persistStreamResults } from './helpers/persist-stream-results'
 import { prepareMessages } from './helpers/prepare-messages'
+import { recordFailedTurn } from './helpers/record-failed-turn'
 import {
   resolveChatSpace,
   type ResolvedChatSpace
@@ -271,7 +274,7 @@ export async function createChatStreamResponse(
         stripSpecFromMessages(messagesWithNonces)
       )
       const messagesWithAttachmentSizes = await resolveAttachmentSizes(
-        messagesWithoutSpec,
+        omitFailedAttachments(messagesWithoutSpec, context.modelId),
         userId
       )
       const coldStartHistory = trimColdStartHistory(
@@ -430,6 +433,17 @@ export async function createChatStreamResponse(
               hasStreamError && !hasResponseContentPart(responseMessage)
             if (hasEmptyResponse || failedWithoutContent) {
               await onZeroPartError?.()
+            }
+
+            // Told apart from a turn the user stopped, which is not saved
+            // either, so that later turns can leave out files the model failed
+            // on. Recorded before the title is awaited, for a quick follow-up.
+            if (
+              failedWithoutContent &&
+              !streamErrorWasCancelled &&
+              mayBeAttachmentFailure(messagesToModel, streamError)
+            ) {
+              await recordFailedTurn(context, messagesToModel)
             }
 
             // A failed turn with nothing streamed is not an answer, so it is
