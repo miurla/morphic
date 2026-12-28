@@ -612,35 +612,35 @@ describe('createChatStreamResponse', () => {
       await runTurn({ error: new Error('Bad Request') })
 
       expect(recordFailedTurn).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ modelId: 'openai:gpt-4o-mini' }),
-        history
+        expect.objectContaining({ chatId: 'chat-id' }),
+        history,
+        { failedModelIds: ['openai:gpt-4o-mini'] }
       )
     })
 
-    it.each([
-      [404, 1],
-      [503, 0]
-    ])(
-      'judges a storage %s by the original error, not by its public copy',
-      async (statusCode, times) => {
-        const error = Object.assign(new Error('Failed to download'), {
-          name: 'AI_DownloadError',
-          statusCode
+    it('names a missing file from the original error, not from its public copy', async () => {
+      const error = Object.assign(new Error('Failed to download'), {
+        name: 'AI_DownloadError',
+        statusCode: 404,
+        url: file.url
+      })
+      vi.mocked(prepareMessages).mockResolvedValueOnce(history)
+      mocks.stream.mockImplementation(async (options: StreamOptions) => {
+        options.onError({ error })
+        return createFakeResult(false, [{ type: 'step-start' }], {
+          error: new Error(serializePublicError(error))
         })
-        vi.mocked(prepareMessages).mockResolvedValueOnce(history)
-        mocks.stream.mockImplementation(async (options: StreamOptions) => {
-          options.onError({ error })
-          return createFakeResult(false, [{ type: 'step-start' }], {
-            error: new Error(serializePublicError(error))
-          })
-        })
+      })
 
-        await createChatStreamResponse(createConfig())
-        await mocks.finishPromise
+      await createChatStreamResponse(createConfig())
+      await mocks.finishPromise
 
-        expect(recordFailedTurn).toHaveBeenCalledTimes(times)
-      }
-    )
+      expect(recordFailedTurn).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        history,
+        { missingFiles: [file.url] }
+      )
+    })
 
     it('does not record a stopped turn', async () => {
       await runTurn({ isAborted: true })

@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 
 import type { UIMessageMetadata } from '@/lib/types/ai'
-import { getFailedModelIds } from '@/lib/utils/failed-turn'
+import { getFileId, getTurnFailure } from '@/lib/utils/failed-turn'
 
 import {
   describeAttachment,
@@ -22,13 +22,13 @@ function failedWithFilesOf(
   fileMessageIndex: number,
   modelId: string
 ): boolean {
-  let failed = getFailedModelIds(messages[fileMessageIndex].metadata).includes(
-    modelId
-  )
+  const failedAt = (message: UIMessage) =>
+    getTurnFailure(message.metadata).failedModelIds.includes(modelId)
+  let failed = failedAt(messages[fileMessageIndex])
 
   for (const message of messages.slice(fileMessageIndex + 1)) {
     if (message.role === 'user') {
-      failed ||= getFailedModelIds(message.metadata).includes(modelId)
+      failed ||= failedAt(message)
       if (failed) return true
     } else if (
       (message.metadata as UIMessageMetadata | undefined)?.modelId ===
@@ -43,11 +43,42 @@ function failedWithFilesOf(
 }
 
 /**
- * Replaces earlier attachments the model failed to answer with by a text note.
+ * Whether a file of a message was found missing from storage since it was sent.
+ *
+ * An answer before that does not matter, unlike for a model that cannot read the
+ * file, nor does the model. Only an answer to the turn the file came with tells
+ * that it is back, as retrying that one sends it again.
+ */
+function isMissing(
+  messages: UIMessage[],
+  fileMessageIndex: number,
+  file: FilePartLike
+): boolean {
+  const id = getFileId(file)
+  if (!id) return false
+
+  return messages.some((message, index) => {
+    if (
+      index < fileMessageIndex ||
+      !getTurnFailure(message.metadata).missingFiles.includes(id)
+    ) {
+      return false
+    }
+
+    const next = messages[index + 1]
+    const wasAnswered =
+      next?.role === 'assistant' && hasResponseContentPart(next)
+    return index > fileMessageIndex || !wasAnswered
+  })
+}
+
+/**
+ * Replaces earlier attachments that made a turn fail by a text note.
  *
  * Attachments are replayed on every turn, so a single file the model cannot
- * read would otherwise make every later turn of the chat fail, text-only ones
- * included. The outcome is tracked per model: another one still gets the file.
+ * read, or that is gone from storage, would otherwise make every later turn of
+ * the chat fail, text-only ones included. A model's failures are its own:
+ * another one still gets the file.
  *
  * The latest user message keeps its files, so that retrying sends them again.
  */
@@ -63,24 +94,31 @@ export function omitFailedAttachments(
     if (
       index >= currentTurnIndex ||
       message.role !== 'user' ||
-      !message.parts.some(isFilePart) ||
-      !failedWithFilesOf(messages, index, modelId)
+      !message.parts.some(isFilePart)
     ) {
       return message
     }
 
-    return {
-      ...message,
-      parts: message.parts.map(part =>
-        isFilePart(part)
-          ? {
-              type: 'text' as const,
-              text: `[Attachment not included: ${describeAttachment(
-                part as FilePartLike
-              )}. The selected model returned an error when it was sent, so it may not support this type of file, and attaching it again would probably fail too. If the request depends on it, tell the user they can paste its content as text or select another model.]`
-            }
-          : part
-      )
-    }
+    const failed = failedWithFilesOf(messages, index, modelId)
+    let replaced = false
+    const parts = message.parts.map(part => {
+      if (!isFilePart(part)) return part
+
+      const file = part as FilePartLike
+      const reason = isMissing(messages, index, file)
+        ? 'It is no longer available. If the request depends on it, ask the user to attach it again.'
+        : failed
+          ? 'The selected model returned an error when it was sent, so it may not support this type of file, and attaching it again would probably fail too. If the request depends on it, tell the user they can paste its content as text or select another model.'
+          : null
+      if (!reason) return part
+
+      replaced = true
+      return {
+        type: 'text' as const,
+        text: `[Attachment not included: ${describeAttachment(file)}. ${reason}]`
+      }
+    })
+
+    return replaced ? { ...message, parts } : message
   })
 }

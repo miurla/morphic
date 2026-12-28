@@ -1,18 +1,17 @@
 import type { UIMessage } from 'ai'
 
-import { addFailedModelToMessage } from '@/lib/db/actions'
+import { addMessageTurnFailure } from '@/lib/db/actions'
+import type { TurnFailure } from '@/lib/utils/failed-turn'
 
 import type { StreamContext } from './types'
 
 /**
- * Saves on the user message of a turn that the model failed to answer it.
+ * Saves on the user message of a failed turn what it tells about its files.
  */
 export async function recordFailedTurn(
-  context: Pick<
-    StreamContext,
-    'chatId' | 'userId' | 'modelId' | 'pendingInitialSave'
-  >,
-  messages: UIMessage[]
+  context: Pick<StreamContext, 'chatId' | 'userId' | 'pendingInitialSave'>,
+  messages: UIMessage[],
+  failure: TurnFailure
 ): Promise<void> {
   const userMessage = messages.findLast(message => message.role === 'user')
   if (!userMessage) return
@@ -20,12 +19,8 @@ export async function recordFailedTurn(
   try {
     // The first message of a new chat is saved in the background
     await context.pendingInitialSave
-    await addFailedModelToMessage(
-      {
-        chatId: context.chatId,
-        messageId: userMessage.id,
-        modelId: context.modelId
-      },
+    await addMessageTurnFailure(
+      { chatId: context.chatId, messageId: userMessage.id, failure },
       context.userId
     )
   } catch (error) {

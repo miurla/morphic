@@ -283,14 +283,22 @@ describe('prepareMessages', () => {
           visibility: 'private',
           spaceId: null,
           createdAt: new Date(),
-          messages: [{ ...retried, metadata: { failedModelIds: ['gpt-4'] } }]
+          messages: [
+            {
+              ...retried,
+              metadata: { failedModelIds: ['gpt-4'], missingFiles: ['a.pdf'] }
+            }
+          ]
         },
         isNewChat: false
       }
 
       // The client's copy, which knows nothing of them
       expect(await prepareMessages(context, retried)).toEqual([
-        { ...retried, metadata: { failedModelIds: ['gpt-4'] } }
+        {
+          ...retried,
+          metadata: { failedModelIds: ['gpt-4'], missingFiles: ['a.pdf'] }
+        }
       ])
     })
 

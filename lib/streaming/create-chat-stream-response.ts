@@ -19,7 +19,7 @@ import {
   serializeToolFailure
 } from '@/lib/errors/tool-error'
 import { nextCitationLabelNumber } from '@/lib/utils/citation'
-import { mayBeAttachmentFailure } from '@/lib/utils/failed-turn'
+import { describeTurnFailure } from '@/lib/utils/failed-turn'
 import { isTracingEnabled } from '@/lib/utils/telemetry'
 
 import { loadChat } from '../actions/chat'
@@ -442,12 +442,16 @@ export async function createChatStreamResponse(
             // Told apart from a turn the user stopped, which is not saved
             // either, so that later turns can leave out files the model failed
             // on. Recorded before the title is awaited, for a quick follow-up.
-            if (
-              failedWithoutContent &&
-              !streamErrorWasCancelled &&
-              mayBeAttachmentFailure(messagesToModel, firstStreamError)
-            ) {
-              await recordFailedTurn(context, messagesToModel)
+            const failure =
+              failedWithoutContent && !streamErrorWasCancelled
+                ? describeTurnFailure(
+                    messagesToModel,
+                    context.modelId,
+                    firstStreamError
+                  )
+                : null
+            if (failure) {
+              await recordFailedTurn(context, messagesToModel, failure)
             }
 
             // A failed turn with nothing streamed is not an answer, so it is

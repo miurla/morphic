@@ -16,7 +16,7 @@ import {
 import { HL_START, HL_STOP } from '@/lib/render/highlight-markers'
 import type { UIMessage } from '@/lib/types/ai'
 import type { PersistableUIMessage } from '@/lib/types/message-persistence'
-import { addFailedModelId } from '@/lib/utils/failed-turn'
+import { addTurnFailure, type TurnFailure } from '@/lib/utils/failed-turn'
 import {
   buildUIMessageFromDB,
   mapUIMessagePartsToDBParts,
@@ -163,14 +163,14 @@ export async function upsertMessage(
 }
 
 /**
- * Record on a user message that a model failed to answer it
+ * Record on a user message what its failed turn tells about the files
  */
-export async function addFailedModelToMessage(
+export async function addMessageTurnFailure(
   {
     chatId,
     messageId,
-    modelId
-  }: Record<'chatId' | 'messageId' | 'modelId', string>,
+    failure
+  }: { chatId: string; messageId: string; failure: TurnFailure },
   userId: string
 ): Promise<void> {
   await withRLS(userId, async tx => {
@@ -184,7 +184,7 @@ export async function addFailedModelToMessage(
 
     await tx
       .update(messages)
-      .set({ metadata: addFailedModelId(message.metadata, modelId) })
+      .set({ metadata: addTurnFailure(message.metadata, failure) })
       .where(target)
   })
 }

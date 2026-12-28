@@ -8,10 +8,7 @@ import { generateId } from '@/lib/db/schema'
 import type { ChatSpace } from '@/lib/spaces/space'
 import { hasResponseContentPart } from '@/lib/streaming/helpers/has-response-content'
 import type { UIMessage, UIMessageMetadata } from '@/lib/types/ai'
-import {
-  addFailedModelId,
-  mayBeAttachmentFailure
-} from '@/lib/utils/failed-turn'
+import { addTurnFailure, describeTurnFailure } from '@/lib/utils/failed-turn'
 
 export type ChatHandlers = Pick<ChatInit<UIMessage>, 'onFinish' | 'onError'>
 export type ChatEntry = {
@@ -42,18 +39,16 @@ function markFailedTurn(
 ): UIMessage[] {
   // Set once the turn has reached the model, unlike a refused request
   const modelId = (response.metadata as UIMessageMetadata | undefined)?.modelId
-  if (
-    !modelId ||
-    hasResponseContentPart(response) ||
-    !mayBeAttachmentFailure(messages, error)
-  ) {
-    return messages
-  }
+  const failure =
+    modelId && !hasResponseContentPart(response)
+      ? describeTurnFailure(messages, modelId, error)
+      : null
+  if (!failure) return messages
 
   const index = messages.findLastIndex(message => message.role === 'user')
   return messages.map((message, i) =>
     i === index
-      ? { ...message, metadata: addFailedModelId(message.metadata, modelId) }
+      ? { ...message, metadata: addTurnFailure(message.metadata, failure) }
       : message
   )
 }

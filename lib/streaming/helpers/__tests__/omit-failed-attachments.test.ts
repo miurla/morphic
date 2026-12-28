@@ -159,9 +159,67 @@ describe('omitFailedAttachments', () => {
     ).toEqual(['image.png'])
   })
 
+  describe('with a file gone from storage', () => {
+    const gone = (message: UIMessage, file = 'a.pdf'): UIMessage => ({
+      ...message,
+      metadata: { missingFiles: [`https://uploads.example.com/${file}`] }
+    })
+
+    it('leaves it out for every model, though one had answered with it', () => {
+      const messages = [
+        user('read this', { file: 'a.pdf' }),
+        answer(MODEL),
+        gone(user('and now?')),
+        user('hello')
+      ]
+
+      expect(sentFiles(messages)).toEqual([])
+      expect(sentFiles(messages, OTHER)).toEqual([])
+      expect(omitFailedAttachments(messages, MODEL)[0].parts[1]).toMatchObject({
+        text: expect.stringContaining('ask the user to attach it again')
+      })
+    })
+
+    it('leaves it out when the failed turn is retried, and after', () => {
+      const messages = [
+        user('read this', { file: 'a.pdf' }),
+        answer(MODEL),
+        gone(user('and now?'))
+      ]
+
+      expect(sentFiles(messages)).toEqual([])
+      expect(sentFiles([...messages, answer(MODEL), user('hello')])).toEqual([])
+    })
+
+    it('keeps the other files', () => {
+      expect(
+        sentFiles([
+          user('one', { file: 'a.pdf' }),
+          answer(MODEL),
+          user('two', { file: 'b.pdf' }),
+          answer(MODEL),
+          gone(user('three')),
+          user('hello')
+        ])
+      ).toEqual(['b.pdf'])
+    })
+
+    it('sends it again once back, when attached or retried after', () => {
+      const failed = gone(user('read this', { file: 'a.pdf' }))
+
+      expect(
+        sentFiles([failed, user('again', { file: 'a.pdf' }), answer(MODEL)])
+      ).toEqual(['a.pdf'])
+      expect(sentFiles([failed, answer(MODEL), user('hello')])).toEqual([
+        'a.pdf'
+      ])
+      expect(sentFiles([failed, user('hello')])).toEqual([])
+    })
+  })
+
   it('ignores malformed metadata', () => {
     const message = user('read', { file: 'a.pdf' })
-    message.metadata = { failedModelIds: MODEL }
+    message.metadata = { failedModelIds: MODEL, missingFiles: 'a.pdf' }
 
     expect(sentFiles([message, user('hi')])).toEqual(['a.pdf'])
   })
