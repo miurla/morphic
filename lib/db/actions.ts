@@ -16,6 +16,7 @@ import {
 import { HL_START, HL_STOP } from '@/lib/render/highlight-markers'
 import type { UIMessage } from '@/lib/types/ai'
 import type { PersistableUIMessage } from '@/lib/types/message-persistence'
+import { addTurnFailure, type TurnFailure } from '@/lib/utils/failed-turn'
 import {
   buildUIMessageFromDB,
   mapUIMessagePartsToDBParts,
@@ -159,6 +160,33 @@ export async function upsertMessage(
   })
 
   return result
+}
+
+/**
+ * Record on a user message what its failed turn tells about the files
+ */
+export async function addMessageTurnFailure(
+  {
+    chatId,
+    messageId,
+    failure
+  }: { chatId: string; messageId: string; failure: TurnFailure },
+  userId: string
+): Promise<void> {
+  await withRLS(userId, async tx => {
+    const target = and(eq(messages.id, messageId), eq(messages.chatId, chatId))
+    const [message] = await tx
+      .select({ metadata: messages.metadata })
+      .from(messages)
+      .where(target)
+      .limit(1)
+    if (!message) return
+
+    await tx
+      .update(messages)
+      .set({ metadata: addTurnFailure(message.metadata, failure) })
+      .where(target)
+  })
 }
 
 /**

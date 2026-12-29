@@ -264,6 +264,44 @@ describe('prepareMessages', () => {
       })
     })
 
+    it('keeps the recorded failures of a retried user message', async () => {
+      const retried: UIMessage = {
+        id: 'msg-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Question' }]
+      }
+      const context: StreamContext = {
+        chatId,
+        userId,
+        modelId: 'gpt-4',
+        trigger: 'regenerate-message',
+        messageId: 'msg-1',
+        initialChat: {
+          id: chatId,
+          title: 'Test Chat',
+          userId,
+          visibility: 'private',
+          spaceId: null,
+          createdAt: new Date(),
+          messages: [
+            {
+              ...retried,
+              metadata: { failedModelIds: ['gpt-4'], missingFiles: ['a.pdf'] }
+            }
+          ]
+        },
+        isNewChat: false
+      }
+
+      // The client's copy, which knows nothing of them
+      expect(await prepareMessages(context, retried)).toEqual([
+        {
+          ...retried,
+          metadata: { failedModelIds: ['gpt-4'], missingFiles: ['a.pdf'] }
+        }
+      ])
+    })
+
     describe('attachment limit on edits', () => {
       const files = (count: number): UIMessage['parts'] =>
         Array.from({ length: count }, (_, i) => ({

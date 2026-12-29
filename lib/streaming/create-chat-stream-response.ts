@@ -19,6 +19,7 @@ import {
   serializeToolFailure
 } from '@/lib/errors/tool-error'
 import { nextCitationLabelNumber } from '@/lib/utils/citation'
+import { describeTurnFailure } from '@/lib/utils/failed-turn'
 import { isTracingEnabled } from '@/lib/utils/telemetry'
 
 import { loadChat } from '../actions/chat'
@@ -52,8 +53,10 @@ import {
   isEmptyResponse
 } from './helpers/is-empty-response'
 import { logAPICallErrorDiagnostics } from './helpers/log-api-call-error'
+import { omitFailedAttachments } from './helpers/omit-failed-attachments'
 import { persistStreamResults } from './helpers/persist-stream-results'
 import { prepareMessages } from './helpers/prepare-messages'
+import { recordFailedTurn } from './helpers/record-failed-turn'
 import {
   resolveChatSpace,
   type ResolvedChatSpace
@@ -152,6 +155,9 @@ export async function createChatStreamResponse(
     let hasToolFailure = false
     let hasEmptyResponse = false
     let streamError: unknown
+    // The SDK reports a failure again as the text sent to the client, which has
+    // lost the status of the original error.
+    let firstStreamError: unknown
     // The agent stream call is preparation until its first generation starts.
     let streamErrorPhase: StreamErrorPhase = 'preparation'
     let streamErrorStage: StreamErrorStage = 'prepare-messages'
@@ -271,7 +277,7 @@ export async function createChatStreamResponse(
         stripSpecFromMessages(messagesWithNonces)
       )
       const messagesWithAttachmentSizes = await resolveAttachmentSizes(
-        messagesWithoutSpec,
+        omitFailedAttachments(messagesWithoutSpec, context.modelId),
         userId
       )
       const coldStartHistory = trimColdStartHistory(
@@ -365,6 +371,7 @@ export async function createChatStreamResponse(
             hasToolFailure = true
           } else {
             hasStreamError = true
+            firstStreamError ??= error
           }
           streamError = error
           streamErrorWasCancelled = abortSignal?.aborted ?? false
@@ -432,6 +439,21 @@ export async function createChatStreamResponse(
               await onZeroPartError?.()
             }
 
+            // Told apart from a turn the user stopped, which is not saved
+            // either, so that later turns can leave out files the model failed
+            // on. Recorded before the title is awaited, for a quick follow-up.
+            const failure =
+              failedWithoutContent && !streamErrorWasCancelled
+                ? describeTurnFailure(
+                    messagesToModel,
+                    context.modelId,
+                    firstStreamError
+                  )
+                : null
+            if (failure) {
+              await recordFailedTurn(context, messagesToModel, failure)
+            }
+
             // A failed turn with nothing streamed is not an answer, so it is
             // not saved as one and the chat ends on the user's message.
             await persistStreamResults(
@@ -462,6 +484,7 @@ export async function createChatStreamResponse(
           }
 
           hasStreamError = true
+          firstStreamError ??= error
           logAPICallErrorDiagnostics(error)
           console.error('Stream response error:', error)
           const latestUserMessage = modelMessages.findLast(

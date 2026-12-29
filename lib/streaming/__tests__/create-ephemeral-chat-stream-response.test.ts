@@ -203,6 +203,35 @@ describe('createEphemeralChatStreamResponse', () => {
     )
   })
 
+  it('leaves out a file the model failed with', async () => {
+    mocks.stream.mockResolvedValue(createFakeResult())
+    const config = createConfigWithParts([
+      {
+        type: 'file',
+        mediaType: 'application/pdf',
+        filename: 'report.pdf',
+        url: 'data:application/pdf;base64,AA=='
+      }
+    ])
+
+    await createEphemeralChatStreamResponse({
+      ...config,
+      messages: [
+        {
+          ...config.messages[0],
+          metadata: { failedModelIds: ['openai:gpt-4o-mini'] }
+        },
+        ...createConfig().messages
+      ]
+    })
+    await mocks.finishPromise
+
+    const sent = vi.mocked(convertToModelMessages).mock.calls[0][0]
+    expect(sent[0].parts).toEqual([
+      { type: 'text', text: expect.stringContaining('report.pdf') }
+    ])
+  })
+
   it('returns 400 when messages are missing', async () => {
     const response = await createEphemeralChatStreamResponse({
       ...createConfig(),

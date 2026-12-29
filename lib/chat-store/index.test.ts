@@ -442,6 +442,86 @@ describe('ChatStore', () => {
     }
   )
 
+  describe('failed turns with an attachment', () => {
+    const file = {
+      type: 'file' as const,
+      mediaType: 'application/pdf',
+      url: 'data:application/pdf;base64,AA=='
+    }
+    const start = {
+      type: 'start',
+      messageId: 'answer',
+      messageMetadata: { modelId: 'openai:model' }
+    }
+    const failure = { type: 'error', errorText: 'Bad Request' }
+
+    async function runTurn(
+      events: object[],
+      { isGuest = true, stop = false } = {}
+    ) {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              const event = events.shift()
+              if (event) {
+                controller.enqueue(
+                  new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`)
+                )
+              } else if (stop) {
+                controller.error(new DOMException('Aborted', 'AbortError'))
+              } else {
+                controller.close()
+              }
+            }
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } }
+        )
+      )
+      const entry = new ChatStore().getOrCreate('a', { isNew: true, isGuest })
+      await entry.chat.sendMessage({ role: 'user', parts: [file] })
+      return entry.chat.messages[0].metadata
+    }
+
+    it('records the model on the message of a guest', async () => {
+      expect(await runTurn([start, failure])).toEqual({
+        failedModelIds: ['openai:model']
+      })
+    })
+
+    it('leaves saved chats to the server', async () => {
+      expect(
+        await runTurn([start, failure], { isGuest: false })
+      ).toBeUndefined()
+    })
+
+    it('does not record a stopped turn or a partial answer', async () => {
+      expect(await runTurn([start], { stop: true })).toBeUndefined()
+      expect(
+        await runTurn([
+          start,
+          { type: 'text-start', id: 'text' },
+          { type: 'text-delta', id: 'text', delta: 'partial' },
+          failure
+        ])
+      ).toBeUndefined()
+    })
+
+    it('does not record a request refused before reaching the model', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response('Bad Request', { status: 400 })
+      )
+      const entry = new ChatStore().getOrCreate('a', {
+        isNew: true,
+        isGuest: true
+      })
+      await entry.chat.sendMessage({ role: 'user', parts: [file] })
+
+      expect(entry.chat.error).toBeDefined()
+      expect(entry.chat.messages[0].metadata).toBeUndefined()
+    })
+  })
+
   it('removes and clears entries and notifies subscribers', () => {
     const store = new ChatStore()
     const listener = vi.fn()

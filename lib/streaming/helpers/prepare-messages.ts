@@ -17,6 +17,7 @@ import {
   countFileParts,
   MAX_ATTACHMENTS_PER_MESSAGE
 } from '@/lib/utils/attachment-limits'
+import { addTurnFailure, getTurnFailure } from '@/lib/utils/failed-turn'
 import { perfLog, perfTime } from '@/lib/utils/perf-logging'
 
 import type { StreamContext } from './types'
@@ -92,7 +93,16 @@ export async function prepareMessages(
       // Use in-memory messages instead of re-fetching
       const messagesBeforeTarget = currentChat.messages.slice(0, messageIndex)
       const editedMessage =
-        message && message.id === messageId ? message : targetMessage
+        message && message.id === messageId
+          ? {
+              ...message,
+              // The client's copy lacks what the server recorded
+              metadata: addTurnFailure(
+                message.metadata,
+                getTurnFailure(targetMessage.metadata)
+              )
+            }
+          : targetMessage
       return [...messagesBeforeTarget, editedMessage]
     }
   } else {
