@@ -13,7 +13,7 @@ import {
   SearXNGResult,
   SearXNGSearchResults
 } from '@/lib/types'
-import { filterByDomain } from '@/lib/utils/domain-filter'
+import { filterByDomain, normalizeDomains } from '@/lib/utils/domain-filter'
 import { safeFetch } from '@/lib/utils/safe-fetch'
 
 /**
@@ -136,6 +136,9 @@ async function cleanupExpiredCache() {
 // Set up periodic cache cleanup
 setInterval(cleanupExpiredCache, CACHE_EXPIRATION_CHECK_INTERVAL)
 
+const toDomainList = (domains: unknown): string[] =>
+  Array.isArray(domains) ? normalizeDomains(domains) : []
+
 export async function POST(request: Request) {
   const { query, maxResults, searchDepth, includeDomains, excludeDomains } =
     await request.json()
@@ -143,9 +146,12 @@ export async function POST(request: Request) {
   const SEARXNG_DEFAULT_DEPTH = process.env.SEARXNG_DEFAULT_DEPTH || 'basic'
 
   try {
-    const cacheKey = `search:${query}:${maxResults}:${searchDepth}:${
-      Array.isArray(includeDomains) ? includeDomains.join(',') : ''
-    }:${Array.isArray(excludeDomains) ? excludeDomains.join(',') : ''}`
+    // Entries the filter would ignore are dropped before the key is built, so a
+    // request cannot be cached under the key of one that filters differently.
+    const included = toDomainList(includeDomains)
+    const excluded = toDomainList(excludeDomains)
+    const depth = searchDepth || SEARXNG_DEFAULT_DEPTH
+    const cacheKey = `search:${JSON.stringify([query, maxResults, depth, included, excluded])}`
 
     // Try to get cached results
     const cachedResults = await getCachedResults(cacheKey)
@@ -157,9 +163,9 @@ export async function POST(request: Request) {
     const results = await advancedSearchXNGSearch(
       query,
       Math.min(maxResults, SEARXNG_MAX_RESULTS),
-      searchDepth || SEARXNG_DEFAULT_DEPTH,
-      Array.isArray(includeDomains) ? includeDomains : [],
-      Array.isArray(excludeDomains) ? excludeDomains : []
+      depth,
+      included,
+      excluded
     )
 
     // Cache the results
