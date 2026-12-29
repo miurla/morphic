@@ -1,4 +1,4 @@
-import { DownloadError, type UIMessage } from 'ai'
+import { APICallError, DownloadError, RetryError, type UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 
 import { addTurnFailure, describeTurnFailure } from '../failed-turn'
@@ -40,6 +40,50 @@ describe('describeTurnFailure', () => {
     })
 
     expect(describeTurnFailure([withFile({})], MODEL, error)).toBeNull()
+  })
+
+  describe('with an error from the provider', () => {
+    const failure = (statusCode: number, message: string, retried = false) => {
+      const error = new APICallError({
+        message,
+        statusCode,
+        url: 'https://provider.example.com/v1',
+        requestBodyValues: {}
+      })
+      return describeTurnFailure(
+        [withFile({})],
+        MODEL,
+        retried
+          ? new RetryError({
+              message: `Failed after 3 attempts. Last error: ${message}`,
+              reason: 'maxRetriesExceeded',
+              errors: [error]
+            })
+          : error
+      )
+    }
+
+    it.each([
+      [503, 'No capacity'],
+      [529, 'Overloaded'],
+      [401, 'Unauthorized'],
+      [400, 'Incorrect API key provided'],
+      [402, 'Insufficient credits'],
+      [429, 'Slow down']
+    ])('does not count a %s: %s', (statusCode, message) => {
+      expect(failure(statusCode, message)).toBeNull()
+      expect(failure(statusCode, message, true)).toBeNull()
+    })
+
+    it.each([
+      [400, 'Invalid file type'],
+      [500, 'Internal Server Error']
+    ])('counts a %s: %s', (statusCode, message) => {
+      const counted = { failedModelIds: [MODEL] }
+
+      expect(failure(statusCode, message)).toEqual(counted)
+      expect(failure(statusCode, message, true)).toEqual(counted)
+    })
   })
 
   it('does not count storage that could not be read', () => {

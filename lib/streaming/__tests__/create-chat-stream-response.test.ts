@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   trimColdStartHistory: vi.fn()
 }))
 
-vi.mock('ai', () => ({
+vi.mock('ai', async importOriginal => ({
+  RetryError: (await importOriginal<typeof import('ai')>()).RetryError,
   consumeStream: vi.fn(),
   convertToModelMessages: vi.fn(async () => []),
   smoothStream: vi.fn()
@@ -80,7 +81,7 @@ vi.mock('@/lib/utils/usage-logging', () => ({
   logUsage: vi.fn()
 }))
 
-import { convertToModelMessages } from 'ai'
+import { convertToModelMessages, RetryError } from 'ai'
 
 import { loadChat } from '@/lib/actions/chat'
 import { SPACE_NOTE } from '@/lib/agents/prompts/space-instructions'
@@ -640,6 +641,18 @@ describe('createChatStreamResponse', () => {
         history,
         { missingFiles: [file.url] }
       )
+    })
+
+    it('does not record an overloaded provider', async () => {
+      await runTurn({
+        error: new RetryError({
+          message: 'Failed after 3 attempts. Last error: No capacity',
+          reason: 'maxRetriesExceeded',
+          errors: [Object.assign(new Error('No capacity'), { statusCode: 503 })]
+        })
+      })
+
+      expect(recordFailedTurn).not.toHaveBeenCalled()
     })
 
     it('does not record a stopped turn', async () => {

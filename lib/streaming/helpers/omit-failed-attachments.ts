@@ -10,66 +10,77 @@ import {
 } from './attachment-parts'
 import { hasResponseContentPart } from './has-response-content'
 
-/**
- * Whether the model failed the first time it was sent the files of a message.
- *
- * Only its first outcome counts. Once it has failed, the files are left out, so
- * an answer it gives on a later turn says nothing about them. The turn the files
- * came with is the exception, as retrying it sends them again.
- */
-function failedWithFilesOf(
-  messages: UIMessage[],
-  fileMessageIndex: number,
-  modelId: string
-): boolean {
-  const failedAt = (message: UIMessage) =>
-    getTurnFailure(message.metadata).failedModelIds.includes(modelId)
-  let failed = failedAt(messages[fileMessageIndex])
+type AttachmentOutcome = {
+  /** The model failed the first time it was sent the files of the message. */
+  failed: boolean
+  isMissing: (file: FilePartLike) => boolean
+}
 
-  for (const message of messages.slice(fileMessageIndex + 1)) {
+/**
+ * What the turns since each message with a file tell about that file.
+ *
+ * Read from the last message back, so that each message is visited once however
+ * long the history is: guests send their own.
+ *
+ * For a model, only its first outcome counts. Once it has failed, the files are
+ * left out, so an answer it gives on a later turn says nothing about them. The
+ * turn the files came with is the exception, as retrying it sends them again.
+ *
+ * For a file gone from storage, neither an earlier answer nor the model matters.
+ * Only an answer to the turn the file came with tells that it is back.
+ */
+function getAttachmentOutcomes(
+  messages: UIMessage[],
+  modelId: string
+): Map<number, AttachmentOutcome> {
+  const outcomes = new Map<number, AttachmentOutcome>()
+  // Each describes the messages after the current one.
+  let failedFirst = false
+  let answeredByModel = false
+  const missingLater = new Set<string>()
+
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    const { failedModelIds, missingFiles } = getTurnFailure(message.metadata)
+
     if (message.role === 'user') {
-      failed ||= failedAt(message)
-      if (failed) return true
+      const failedHere = failedModelIds.includes(modelId)
+
+      if (message.parts.some(isFilePart)) {
+        const next = messages[index + 1]
+        const wasAnswered =
+          next?.role === 'assistant' && hasResponseContentPart(next)
+        const missing = new Set(
+          message.parts.flatMap(part => {
+            const id = isFilePart(part) && getFileId(part as FilePartLike)
+            return id &&
+              (missingLater.has(id) ||
+                (!wasAnswered && missingFiles.includes(id)))
+              ? [id]
+              : []
+          })
+        )
+        outcomes.set(index, {
+          failed: failedHere ? !answeredByModel : failedFirst,
+          isMissing: file => missing.has(getFileId(file) ?? '')
+        })
+      }
+
+      failedFirst ||= failedHere
+      answeredByModel = false
     } else if (
       (message.metadata as UIMessageMetadata | undefined)?.modelId ===
         modelId &&
       hasResponseContentPart(message)
     ) {
-      return false
+      failedFirst = false
+      answeredByModel = true
     }
+
+    missingFiles.forEach(id => missingLater.add(id))
   }
 
-  return failed
-}
-
-/**
- * Whether a file of a message was found missing from storage since it was sent.
- *
- * An answer before that does not matter, unlike for a model that cannot read the
- * file, nor does the model. Only an answer to the turn the file came with tells
- * that it is back, as retrying that one sends it again.
- */
-function isMissing(
-  messages: UIMessage[],
-  fileMessageIndex: number,
-  file: FilePartLike
-): boolean {
-  const id = getFileId(file)
-  if (!id) return false
-
-  return messages.some((message, index) => {
-    if (
-      index < fileMessageIndex ||
-      !getTurnFailure(message.metadata).missingFiles.includes(id)
-    ) {
-      return false
-    }
-
-    const next = messages[index + 1]
-    const wasAnswered =
-      next?.role === 'assistant' && hasResponseContentPart(next)
-    return index > fileMessageIndex || !wasAnswered
-  })
+  return outcomes
 }
 
 /**
@@ -89,25 +100,20 @@ export function omitFailedAttachments(
   const currentTurnIndex = messages.findLastIndex(
     message => message.role === 'user'
   )
+  const outcomes = getAttachmentOutcomes(messages, modelId)
 
   return messages.map((message, index) => {
-    if (
-      index >= currentTurnIndex ||
-      message.role !== 'user' ||
-      !message.parts.some(isFilePart)
-    ) {
-      return message
-    }
+    const outcome = outcomes.get(index)
+    if (!outcome || index >= currentTurnIndex) return message
 
-    const failed = failedWithFilesOf(messages, index, modelId)
     let replaced = false
     const parts = message.parts.map(part => {
       if (!isFilePart(part)) return part
 
       const file = part as FilePartLike
-      const reason = isMissing(messages, index, file)
+      const reason = outcome.isMissing(file)
         ? 'It is no longer available. If the request depends on it, ask the user to attach it again.'
-        : failed
+        : outcome.failed
           ? 'The selected model returned an error when it was sent, so it may not support this type of file, and attaching it again would probably fail too. If the request depends on it, tell the user they can paste its content as text or select another model.'
           : null
       if (!reason) return part
