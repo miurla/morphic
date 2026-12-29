@@ -4,7 +4,7 @@ import {
   SerperSearchResultItem
 } from '@/lib/types'
 
-import { BaseSearchProvider } from './base'
+import { BaseSearchProvider, SEARCH_TIMEOUT_MS } from './base'
 
 // The web search endpoint accepts a `count` of at most 20.
 const WEB_SEARCH_MAX_COUNT = 20
@@ -132,7 +132,8 @@ export class BraveSearchProvider extends BaseSearchProvider {
             Accept: 'application/json',
             'Accept-Encoding': 'gzip',
             'X-Subscription-Token': this.apiKey!
-          }
+          },
+          signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
         }
       )
 
@@ -170,7 +171,8 @@ export class BraveSearchProvider extends BaseSearchProvider {
             Accept: 'application/json',
             'Accept-Encoding': 'gzip',
             'X-Subscription-Token': this.apiKey!
-          }
+          },
+          signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
         }
       )
 
@@ -217,7 +219,8 @@ export class BraveSearchProvider extends BaseSearchProvider {
             Accept: 'application/json',
             'Accept-Encoding': 'gzip',
             'X-Subscription-Token': this.apiKey!
-          }
+          },
+          signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
         }
       )
 
