@@ -217,6 +217,25 @@ describe('omitFailedAttachments', () => {
     })
   })
 
+  it('reads each message of a long history a fixed number of times', () => {
+    const readsPerMessage = (count: number) => {
+      let reads = 0
+      const messages = Array.from({ length: count }, (_, index) => {
+        const { metadata, ...message } = user('read', { file: `${index}.pdf` })
+        return Object.defineProperty(message, 'metadata', {
+          get: () => {
+            reads++
+            return metadata
+          }
+        }) as UIMessage
+      })
+      omitFailedAttachments(messages, MODEL)
+      return reads / count
+    }
+
+    expect(readsPerMessage(200)).toBe(readsPerMessage(20))
+  })
+
   it('ignores malformed metadata', () => {
     const message = user('read', { file: 'a.pdf' })
     message.metadata = { failedModelIds: MODEL, missingFiles: 'a.pdf' }
