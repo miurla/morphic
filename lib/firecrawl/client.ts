@@ -5,6 +5,9 @@ import {
   FirecrawlSearchResponse
 } from './types'
 
+// Longer than the other search APIs, since each result is also scraped.
+const SEARCH_TIMEOUT_MS = 60000
+
 export class FirecrawlClient {
   private readonly apiKey: string
   private readonly baseUrl = 'https://api.firecrawl.dev/v2'
@@ -31,7 +34,8 @@ export class FirecrawlClient {
     const response = await fetch(`${this.baseUrl}/search`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body
+      body,
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
     })
 
     return this.handleResponse<FirecrawlSearchResponse>(response)
@@ -49,7 +53,8 @@ export class FirecrawlClient {
     const response = await fetch(`${this.baseUrl}/search`, {
       method: 'POST',
       headers: this.getHeaders(),
-      body
+      body,
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
     })
 
     return this.handleResponse<FirecrawlImageSearchResponse>(response)

@@ -6,7 +6,7 @@ import {
 } from '@/lib/types'
 import { addSiteOperators, filterByDomain } from '@/lib/utils/domain-filter'
 
-import { BaseSearchProvider } from './base'
+import { BaseSearchProvider, SEARCH_TIMEOUT_MS } from './base'
 
 export class SearXNGSearchProvider extends BaseSearchProvider {
   async search(
@@ -45,7 +45,8 @@ export class SearXNGSearchProvider extends BaseSearchProvider {
         method: 'GET',
         headers: {
           Accept: 'application/json'
-        }
+        },
+        signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
       })
 
       if (!response.ok) {

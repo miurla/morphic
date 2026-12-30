@@ -2,7 +2,7 @@ import { SearchResultItem, SearchResults } from '@/lib/types'
 import { sanitizeUrl } from '@/lib/utils'
 import { normalizeDomains } from '@/lib/utils/domain-filter'
 
-import { BaseSearchProvider } from './base'
+import { BaseSearchProvider, SEARCH_TIMEOUT_MS } from './base'
 
 // Domains excluded system-wide in Morphic Cloud deployments. Tavily has
 // started surfacing low-value aggregator/social pages (notably Instagram)
@@ -103,7 +103,8 @@ export class TavilySearchProvider extends BaseSearchProvider {
         include_answers: true,
         include_domains: validIncludeDomains,
         exclude_domains: validExcludeDomains
-      })
+      }),
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS)
     })
 
     if (!response.ok) {

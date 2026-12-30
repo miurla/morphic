@@ -1,5 +1,9 @@
 import { SearchResults } from '@/lib/types'
 
+// Without a deadline a stalled search service holds the tool call until the
+// runtime's own timeouts, and the general search fallback never gets to run.
+export const SEARCH_TIMEOUT_MS = 30000
+
 export interface SearchProvider {
   search(
     query: string,
