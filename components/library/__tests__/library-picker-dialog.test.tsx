@@ -81,6 +81,12 @@ describe('library picker note search', () => {
     }
   })
 
+  test('shows the literal hash in the cached note title', async () => {
+    renderPicker()
+
+    expect(await screen.findByRole('option', { name: /C#/ })).toBeVisible()
+  })
+
   test('keeps a cached note visible for punctuation-only local search', async () => {
     const input = renderPicker()
     await screen.findByRole('option', { name: /configure the build/ })

@@ -58,6 +58,16 @@ describe('Note Actions', () => {
     })
   })
 
+  it('keeps literal hashes when deriving a title from a heading', async () => {
+    const content = '## **C#** issue #42 ##\n\nDetails'
+
+    await saveNote({ content })
+
+    expect(dbActions.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'C# issue #42', content })
+    )
+  })
+
   it('rejects empty content', async () => {
     const result = await saveNote({ content: '   ' })
 
