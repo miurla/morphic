@@ -68,6 +68,23 @@ describe('Note Actions', () => {
     )
   })
 
+  it('keeps emphasized hash headings and strips list-prefixed headings without backtracking', async () => {
+    await saveNote({ content: '## **#**\n\nShell comments' })
+    expect(dbActions.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '#' })
+    )
+
+    await saveNote({ content: '- ## Overview ##\n\nBody' })
+    expect(dbActions.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Overview' })
+    )
+
+    await saveNote({ content: '- #\nActual title' })
+    expect(dbActions.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Actual title' })
+    )
+  })
+
   it('rejects empty content', async () => {
     const result = await saveNote({ content: '   ' })
 

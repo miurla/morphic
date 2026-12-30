@@ -19,14 +19,14 @@ function stripMarkdownTitle(value: string) {
 }
 
 function deriveTitle(content: string, title?: string) {
-  const candidate = stripMarkdownTitle(
-    title?.trim() ||
-      content
-        .split('\n')
-        .map(line => stripMarkdownTitle(line))
-        .find(Boolean) ||
-      'Untitled note'
-  )
+  const explicitTitle = title?.trim()
+  const candidate =
+    (explicitTitle ? stripMarkdownTitle(explicitTitle) : '') ||
+    content
+      .split('\n')
+      .map(line => stripMarkdownTitle(line))
+      .find(Boolean) ||
+    'Untitled note'
 
   return candidate.length > MAX_TITLE_LENGTH
     ? `${candidate.slice(0, MAX_TITLE_LENGTH - 1)}...`
