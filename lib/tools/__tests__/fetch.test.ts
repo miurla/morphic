@@ -31,6 +31,21 @@ describe('regular fetch content types', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps decoded titles and plain text well formed at the limits', async () => {
+    const prefix = 'a'.repeat(99)
+    const html = await fetchRegular(
+      `<title>${prefix}&#x1f680;</title>`,
+      'text/html'
+    )
+    expect(html.value).toMatchObject({ results: [{ title: prefix + '...' }] })
+
+    const body = 'b'.repeat(49999)
+    const text = await fetchRegular(body + '\u{1f680}', 'text/plain')
+    expect(text.value).toMatchObject({
+      results: [{ content: body + '...[truncated]' }]
+    })
+  })
+
   it('returns JSON verbatim', async () => {
     const body = '{\n  "markup": "<value>",\n  "spaced": "a   b"\n}'
     const result = await fetchRegular(body, 'application/json; charset=utf-8')
@@ -209,6 +224,28 @@ describe('crawl4ai extraction', () => {
           url
         }
       ]
+    })
+  })
+
+  it('does not split surrogate pairs in extracted titles or markdown', async () => {
+    const title = 'a'.repeat(99)
+    const content = 'b'.repeat(49999)
+    fetchCrawl4ai(() =>
+      Response.json({
+        success: true,
+        results: [
+          {
+            ...pageResponse.results[0],
+            metadata: { title: title + '\u{1f680}' },
+            markdown: { fit_markdown: content + '\u{1f680}' }
+          }
+        ]
+      })
+    )
+
+    const result = await runCrawl4ai()
+    expect(result.value).toMatchObject({
+      results: [{ title: title + '...', content }]
     })
   })
 
@@ -400,6 +437,28 @@ describe('crawl4ai extraction', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
       Authorization: 'Bearer test-crawl4ai-key'
     })
+  })
+
+  it.each(['Jina', 'Tavily'])('keeps %s cuts well formed', async provider => {
+    const title = 'a'.repeat(99)
+    const content = title + '\u{1f680}' + 'b'.repeat(49898)
+    const raw = content + '\u{1f680}'
+    const jina = provider === 'Jina'
+    vi.stubEnv('JINA_API_KEY', jina ? 'test-jina-key' : '')
+    vi.stubEnv('TAVILY_API_KEY', 'test-tavily-key')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          jina
+            ? { data: { title, content: raw, url } }
+            : { results: [{ raw_content: raw, url }] }
+        )
+      )
+    )
+
+    const result = await runCrawl4ai()
+    expect(result.value).toMatchObject({ results: [{ title, content }] })
   })
 
   it('falls back to Tavily Extract without CRAWL4AI_BASE_URL', async () => {

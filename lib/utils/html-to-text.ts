@@ -1,3 +1,5 @@
+import { sliceWithoutSplittingSurrogatePair } from '@/lib/streaming/helpers/slice-without-splitting-surrogate-pair'
+
 const IMAGE_ALT_CHARACTER_LIMIT = 80
 
 // Elements that never carry page content a reader would quote. Asides and
@@ -68,7 +70,7 @@ function imageMarker(rawAlt: string | undefined): string {
   if (!alt) return ' '
 
   return alt.length > IMAGE_ALT_CHARACTER_LIMIT
-    ? ` [IMAGE: ${alt.slice(0, IMAGE_ALT_CHARACTER_LIMIT)}...] `
+    ? ` [IMAGE: ${sliceWithoutSplittingSurrogatePair(alt, IMAGE_ALT_CHARACTER_LIMIT)}...] `
     : ` [IMAGE: ${alt}] `
 }
 
