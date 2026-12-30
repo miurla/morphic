@@ -26,7 +26,7 @@ import { deleteFile, listFiles } from '@/lib/actions/files'
 import { deleteNote, listNotes } from '@/lib/actions/notes'
 import { captureClient } from '@/lib/analytics/posthog-client'
 import type { Note } from '@/lib/db/schema'
-import { stripMarkdownText } from '@/lib/utils/markdown'
+import { formatNoteTitle, stripMarkdownText } from '@/lib/utils/markdown'
 
 import {
   AlertDialog,
@@ -89,7 +89,7 @@ function formatBytes(value: number | null) {
 }
 
 function stripMarkdownTitle(value: string) {
-  return stripMarkdownText(value)
+  return formatNoteTitle(value)
 }
 
 function fileIcon(file: LibraryFileItem) {

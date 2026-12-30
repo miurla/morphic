@@ -48,7 +48,7 @@ import {
   subscribeToCookieChange
 } from '@/lib/utils/cookies'
 import { faviconUrl } from '@/lib/utils/favicon'
-import { stripMarkdownText } from '@/lib/utils/markdown'
+import { formatNoteTitle, stripMarkdownText } from '@/lib/utils/markdown'
 import { hasCoarsePointer } from '@/lib/utils/pointer'
 
 import { useArtifact } from './artifact/artifact-context'
@@ -727,7 +727,7 @@ export function ChatPanel({
                     <span className="flex items-center gap-1.5 truncate text-xs font-medium text-muted-foreground">
                       <FileText className="size-3.5 shrink-0" />
                       <span className="truncate">
-                        Note: {stripMarkdownText(note.title) || 'Untitled note'}
+                        Note: {formatNoteTitle(note.title) || 'Untitled note'}
                       </span>
                     </span>
                     <button

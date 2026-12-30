@@ -36,3 +36,7 @@ export function stripMarkdownText(value: string) {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+export function formatNoteTitle(value: string) {
+  return stripMarkdownText(value) || value.trim()
+}

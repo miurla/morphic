@@ -12,7 +12,7 @@ import {
 } from '@tabler/icons-react'
 
 import { cn } from '@/lib/utils'
-import { stripMarkdownText } from '@/lib/utils/markdown'
+import { formatNoteTitle, stripMarkdownText } from '@/lib/utils/markdown'
 import { hasCoarsePointer } from '@/lib/utils/pointer'
 
 import { Button } from './ui/button'
@@ -211,7 +211,7 @@ export const UserTextSection: React.FC<UserTextSectionProps> = ({
           text={stripMarkdownText(note.text)}
           label={
             note.title
-              ? `Note: ${stripMarkdownText(note.title) || 'Untitled note'}`
+              ? `Note: ${formatNoteTitle(note.title) || 'Untitled note'}`
               : 'Note'
           }
         />
