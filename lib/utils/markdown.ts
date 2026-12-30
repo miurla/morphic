@@ -21,9 +21,7 @@ export function stripMarkdownText(value: string) {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^>\s?/gm, '')
-    .replace(/^\s*[-*+]\s+/gm, '')
-    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+\.)[ \t]+))+/gm, '')
     .replace(/^ {0,3}#{1,6}(?=[ \t]|$)(.*)$/gm, (_, title: string) =>
       stripClosingHeadingHashes(title)
     )
