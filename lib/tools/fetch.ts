@@ -123,6 +123,13 @@ async function fetchJinaReaderData(url: string): Promise<SearchResultsType> {
       },
       signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS)
     })
+    // The status is what tells a rate limit or an outage apart from a page
+    // with no content, and an error body need not even be JSON.
+    if (!response.ok) {
+      throw new Error(
+        `Jina Reader request failed: HTTP ${response.status} ${response.statusText}`
+      )
+    }
     const json = await response.json()
     if (!json.data || json.data.length === 0) {
       throw new Error('No data returned from Jina Reader API')
@@ -158,6 +165,11 @@ async function fetchTavilyExtractData(url: string): Promise<SearchResultsType> {
       body: JSON.stringify({ api_key: apiKey, urls: [url] }),
       signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS)
     })
+    if (!response.ok) {
+      throw new Error(
+        `Tavily Extract request failed: HTTP ${response.status} ${response.statusText}`
+      )
+    }
     const json = await response.json()
     if (!json.results || json.results.length === 0) {
       throw new Error('No results returned from content extraction service')

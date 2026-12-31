@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import {
+  getToolFailureMessage,
+  type ToolFailureError
+} from '@/lib/errors/tool-error'
 import { createFetchTool, fetchTool } from '@/lib/tools/fetch'
 import { createCitationLabelAllocator } from '@/lib/utils/citation'
 
@@ -406,7 +410,7 @@ describe('crawl4ai extraction', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     type FetchLike = (url: string | URL | Request) => Promise<Response>
     const fetchMock = vi.fn<FetchLike>(
-      async () => new Response(JSON.stringify({ results: [] }), { status: 403 })
+      async () => new Response(JSON.stringify({ results: [] }))
     )
     vi.stubGlobal('fetch', fetchMock)
     vi.stubEnv('TAVILY_API_KEY', 'test-tavily-key')
@@ -616,5 +620,77 @@ describe('extraction service timeouts', () => {
 
     await failure
     expect(timeout).toHaveBeenCalledWith(60000)
+  })
+})
+
+describe('extraction service HTTP errors', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  async function extractionFailure(jinaKey: string, response: Response) {
+    vi.stubEnv('CRAWL4AI_BASE_URL', '')
+    vi.stubEnv('JINA_API_KEY', jinaKey)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => response)
+    )
+
+    const result = fetchTool.execute?.(
+      { url, type: 'api' },
+      { toolCallId: 'fetch', messages: [], context: {} }
+    )
+    const iterator = (result as AsyncIterable<unknown>)[Symbol.asyncIterator]()
+    await iterator.next()
+
+    return iterator.next().then(
+      () => {
+        throw new Error('Expected fetch tool to throw')
+      },
+      (error: ToolFailureError) => error
+    )
+  }
+
+  it.each([
+    ['Jina Reader', 'test-jina-key'],
+    ['Tavily Extract', '']
+  ])('reports a %s rate limit as one', async (service, jinaKey) => {
+    const error = await extractionFailure(
+      jinaKey,
+      new Response(JSON.stringify({ data: null }), {
+        status: 429,
+        statusText: 'Too Many Requests'
+      })
+    )
+
+    expect(error.originalMessage).toBe(
+      `${service} request failed: HTTP 429 Too Many Requests`
+    )
+    expect(getToolFailureMessage(error)).toBe(
+      'The page is rate limiting requests. Please try again shortly.'
+    )
+  })
+
+  it.each([
+    ['Jina Reader', 'test-jina-key'],
+    ['Tavily Extract', '']
+  ])('reports a %s error page as an outage', async (service, jinaKey) => {
+    const error = await extractionFailure(
+      jinaKey,
+      new Response('<html>Bad gateway</html>', {
+        status: 502,
+        statusText: 'Bad Gateway'
+      })
+    )
+
+    expect(error.originalMessage).toBe(
+      `${service} request failed: HTTP 502 Bad Gateway`
+    )
+    expect(getToolFailureMessage(error)).toBe(
+      'The page is temporarily unavailable. Please try again shortly.'
+    )
   })
 })
