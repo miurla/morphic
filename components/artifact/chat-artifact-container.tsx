@@ -11,7 +11,6 @@ import { InspectorDrawer } from '@/components/inspector/inspector-drawer'
 import { InspectorPanel } from '@/components/inspector/inspector-panel'
 import { useLibrary } from '@/components/library/library-context'
 import { LibraryPanel } from '@/components/library/library-panel'
-import { SpaceSurface } from '@/components/spaces/space-surface'
 
 import { useArtifact } from './artifact-context'
 
@@ -138,21 +137,19 @@ export function ChatArtifactContainer({
 
   return (
     <div className="flex-1 min-h-0 min-w-0 h-full flex">
-      {/* Desktop: Independent panels like morphic-studio */}
       <div
         ref={setContainerRef}
-        className="hidden md:flex flex-1 min-w-0 overflow-hidden"
+        className="flex h-full min-w-0 flex-1 md:overflow-hidden"
       >
-        {/* Chat Panel - Independent container */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          <SpaceSurface surface="desktop">{children}</SpaceSurface>
-        </div>
+        {/* One chat for every width: a second copy would hold its own state,
+            and a new chat would vanish when the window crosses md. */}
+        <div className="flex h-full min-w-0 flex-1 flex-col">{children}</div>
 
         {/* Resize Handle */}
         {panelOpen && (
           <div
             className={cn(
-              'w-1 mx-0.5 my-6 hover:bg-border transition-colors duration-200 cursor-col-resize select-none relative',
+              'hidden md:block w-1 mx-0.5 my-6 hover:bg-border transition-colors duration-200 cursor-col-resize select-none relative',
               isResizing && 'bg-border/50'
             )}
             onMouseDown={startResize}
@@ -164,7 +161,7 @@ export function ChatArtifactContainer({
         {/* Right Panel - Independent with own animation */}
         <div
           className={cn(
-            'bg-background overflow-hidden',
+            'hidden md:block bg-background overflow-hidden',
             panelOpen ? 'opacity-100' : 'w-0 opacity-0',
             !isResizing &&
               'transition-[opacity,width] duration-[260ms] ease-[var(--motion-ease-in-out)]'
@@ -191,11 +188,8 @@ export function ChatArtifactContainer({
         />
       )}
 
-      {/* Mobile: full-width chat + drawer */}
-      <div className="md:hidden flex-1 h-full min-w-0">
-        <SpaceSurface surface="mobile">{children}</SpaceSurface>
-        <InspectorDrawer />
-      </div>
+      {/* Mobile: the inspector opens in a drawer */}
+      <InspectorDrawer />
 
       {/* Last in the tree so it stays above the space settings while they
           animate in or out. */}
