@@ -81,6 +81,28 @@ describe('library picker note search', () => {
     }
   })
 
+  test('shows the literal hash in the cached note title', async () => {
+    renderPicker()
+
+    expect(await screen.findByRole('option', { name: /C#/ })).toBeVisible()
+  })
+
+  test('renders a hash-only normalized title without falling back to Untitled note', async () => {
+    const previous = state.notesCache.notes
+    state.notesCache.notes = [{ ...state.note, id: 'hash-only', title: '#' }]
+    try {
+      renderPicker()
+
+      const option = await screen.findByRole('option', {
+        name: /configure the build/
+      })
+      expect(option).toHaveTextContent('#')
+      expect(option).not.toHaveTextContent('Untitled note')
+    } finally {
+      state.notesCache.notes = previous
+    }
+  })
+
   test('keeps a cached note visible for punctuation-only local search', async () => {
     const input = renderPicker()
     await screen.findByRole('option', { name: /configure the build/ })

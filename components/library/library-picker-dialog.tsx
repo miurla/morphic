@@ -16,7 +16,7 @@ import { listNotes, searchNotes } from '@/lib/actions/notes'
 import { captureClient } from '@/lib/analytics/posthog-client'
 import type { Note } from '@/lib/db/schema'
 import type { NoteContext, UploadedFile } from '@/lib/types'
-import { stripMarkdownText } from '@/lib/utils/markdown'
+import { formatNoteTitle, stripMarkdownText } from '@/lib/utils/markdown'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -309,13 +309,13 @@ export function LibraryPickerDialog({
             {notes.map(note => (
               <CommandItem
                 key={`note-${note.id}`}
-                value={`note-${note.id}-${stripMarkdownText(note.title)}`}
+                value={`note-${note.id}-${formatNoteTitle(note.title)}`}
                 onSelect={() => handleAttachNote(note)}
               >
                 <FileText className="size-4 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
-                    {stripMarkdownText(note.title) || 'Untitled note'}
+                    {formatNoteTitle(note.title) || 'Untitled note'}
                   </p>
                   <p className="line-clamp-1 text-xs text-muted-foreground">
                     {stripMarkdownText(note.content)}
