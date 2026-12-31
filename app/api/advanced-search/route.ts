@@ -410,6 +410,18 @@ async function crawlPage(
   }
 }
 
+// `\b` only knows ASCII word characters, so it sees no boundary between a
+// Cyrillic letter and a space. Scripts written without spaces, and Hangul, which
+// attaches particles to words, are left out: a match may touch them.
+const WORD_CHARACTER = String.raw`[[\p{L}\p{M}\p{Nd}_]--[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]]`
+
+function wholeWordRegex(escapedWord: string, flags: string): RegExp {
+  return new RegExp(
+    `(?<!${WORD_CHARACTER})${escapedWord}(?!${WORD_CHARACTER})`,
+    `${flags}v`
+  )
+}
+
 function highlightQueryTerms(content: string, query: string): string {
   try {
     const terms = query
@@ -421,7 +433,7 @@ function highlightQueryTerms(content: string, query: string): string {
     let highlightedContent = content
 
     terms.forEach(term => {
-      const regex = new RegExp(`\\b${term}\\b`, 'gi')
+      const regex = wholeWordRegex(term, 'gi')
       highlightedContent = highlightedContent.replace(
         regex,
         match => `<mark>${match}</mark>`
@@ -446,14 +458,14 @@ function calculateRelevanceScore(result: SearXNGResult, query: string): number {
 
     let score = 0
 
-    // Check for exact phrase match
-    if (lowercaseContent.includes(lowercaseQuery)) {
+    // Check for exact phrase match. The highlight tags sit inside the phrase.
+    if (lowercaseContent.replace(/<\/?mark>/g, '').includes(lowercaseQuery)) {
       score += 30
     }
 
     // Check for individual word matches
     queryWords.forEach(word => {
-      const regex = new RegExp(`\\b${word}\\b`, 'g')
+      const regex = wholeWordRegex(word, 'g')
       const wordCount = (lowercaseContent.match(regex) || []).length
       score += wordCount * 3
     })
@@ -465,7 +477,7 @@ function calculateRelevanceScore(result: SearXNGResult, query: string): number {
     }
 
     queryWords.forEach(word => {
-      const regex = new RegExp(`\\b${word}\\b`, 'g')
+      const regex = wholeWordRegex(word, 'g')
       if (lowercaseTitle.match(regex)) {
         score += 10
       }
