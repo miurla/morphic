@@ -257,3 +257,35 @@ export function htmlToText(
 
   return output.join('').replace(/\s+/g, ' ').trim()
 }
+
+export function parseCharset(contentType: string): string | undefined {
+  return /(?:^|[\s;])charset\s*=\s*["']?([^\s;,"']+)/i.exec(contentType)?.[1]
+}
+
+/** The charset named by the first `<meta>` that declares one. */
+export function findMetaCharset(html: string): string | undefined {
+  const find = createFinder(html)
+  const opening = /<!--|<meta(?=[\s/])/gi
+
+  let match: RegExpExecArray | null
+  while ((match = opening.exec(html))) {
+    if (match[0] === '<!--') {
+      const end = find('-->', match.index + 2)
+      if (end === -1) return
+      opening.lastIndex = end + 3
+      continue
+    }
+
+    const tag = readTag(html, opening.lastIndex, find)
+    if (!tag) return
+    opening.lastIndex = tag.end
+
+    const { attributes } = tag
+    const isContentType =
+      attributes.get('http-equiv')?.toLowerCase() === 'content-type'
+    const charset =
+      attributes.get('charset') ||
+      (isContentType && parseCharset(attributes.get('content') ?? ''))
+    if (charset) return charset
+  }
+}
