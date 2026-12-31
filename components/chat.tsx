@@ -502,8 +502,8 @@ export function Chat({
   }, [messages])
 
   // The draft panel sits outside this component, so register what it reads.
-  // The layout mounts a desktop and a mobile Chat; the store hands the panel
-  // whichever one is visible.
+  // Next.js can keep a hidden Chat mounted; the store hands the panel the
+  // visible one.
   const draftSourceId = useId()
   useEffect(() => {
     registerDraftSource(draftSourceId, {

@@ -19,7 +19,6 @@ import {
   spaceLogoColor,
   spaceTransitionName
 } from './space-colors'
-import { useIsVisibleSurface } from './space-surface'
 import { useSpaces } from './spaces-provider'
 
 const LONG_PRESS_MS = 450
@@ -55,7 +54,6 @@ function useReducedMotion() {
  */
 export function SpaceHomeLogo() {
   const spaces = useSpaces()
-  const visible = useIsVisibleSurface()
 
   if (!spaces.enabled) return <IconBlinkingLogo className="size-12" />
 
@@ -67,7 +65,6 @@ export function SpaceHomeLogo() {
   )
   // Keep the logo's place while settings cover the home.
   if (spaces.editor) return <div className="invisible">{logo}</div>
-  if (!visible) return logo
   return <SpaceSwitcher />
 }
 

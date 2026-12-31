@@ -31,7 +31,6 @@ import {
   spaceLogoColor,
   spaceTransitionName
 } from './space-colors'
-import { useIsVisibleSurface } from './space-surface'
 import { useSpaces } from './spaces-provider'
 
 const fieldClass =
@@ -40,8 +39,7 @@ const fieldClass =
 /** Space settings, shown over the home in place of the input. */
 export function SpaceSettings() {
   const spaces = useSpaces()
-  const visible = useIsVisibleSurface()
-  if (!spaces.editor || !visible) return null
+  if (!spaces.editor) return null
   // The backdrop stays out of the view transition and fades on its own, so
   // the moving logo and dots are never drawn under it.
   return (
