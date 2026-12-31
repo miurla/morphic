@@ -4,11 +4,13 @@
 
 ### Using Prebuilt Image (Recommended)
 
-1. Pull the latest image:
+1. Pull the latest release:
 
 ```bash
 docker pull ghcr.io/miurla/morphic:latest
 ```
+
+See [Image Tags](#image-tags) for other versions.
 
 2. Configure environment:
 
@@ -39,6 +41,19 @@ To build locally instead of using the prebuilt image:
 ```bash
 docker compose up -d --build
 ```
+
+## Image Tags
+
+| Tag              | Contents                                 |
+| ---------------- | ---------------------------------------- |
+| `latest`         | Latest stable release                    |
+| `1.13.0`         | That release                             |
+| `1.13`           | Latest patch release of 1.13             |
+| `1.13.0-beta.1`  | That pre-release                         |
+| `dev`            | Newest build of `main`, not released yet |
+| Full commit hash | That commit of `main`                    |
+
+When several commits reach `main` at once, only the last one is sure to get an image.
 
 ## What Docker Compose Starts
 

@@ -3,6 +3,13 @@ name: Docker Build and Push
 on:
   push:
     branches: [main]
+    tags: ['v*']
+
+# On main only the newest commit matters, and an older build finishing last would
+# move `dev` back. Releases are never cancelled.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
@@ -72,10 +79,24 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # A stable release also gets `latest`, a pre-release only its own version
+      - name: Choose tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=${{ github.sha }},enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
       - name: Publish multi-platform image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:latest" \
-            --tag "$IMAGE:${{ github.sha }}" \
+          args=()
+          while read -r tag; do args+=(--tag "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" \
             "$IMAGE@${{ needs.build.outputs.amd64 }}" \
             "$IMAGE@${{ needs.build.outputs.arm64 }}"
