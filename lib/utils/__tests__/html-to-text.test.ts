@@ -46,6 +46,13 @@ describe('htmlToText', () => {
     )
   })
 
+  it('keeps decoded image alt text well formed at the cut', () => {
+    const prefix = 'a'.repeat(79)
+    expect(htmlToText(`<img alt="${prefix}&#x1f680;">`)).toBe(
+      `[IMAGE: ${prefix}...]`
+    )
+  })
+
   it('decodes common entities once', () => {
     expect(
       htmlToText('R&amp;D&nbsp;&lt;div&gt; &quot;x&quot; it&#x27;s &amp;lt;')
