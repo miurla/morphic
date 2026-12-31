@@ -10,6 +10,7 @@ import {
   createCitationLabelAllocator
 } from '@/lib/utils/citation'
 import { decodeEntities, htmlToText } from '@/lib/utils/html-to-text'
+import { readResponseText } from '@/lib/utils/response-text'
 import {
   assertPublicUrl,
   assertResolvedPublicUrl,
@@ -68,7 +69,11 @@ async function fetchRegularData(url: string): Promise<SearchResultsType> {
       throw new Error(`Unsupported content type: ${contentType}`)
     }
 
-    const body = await response.text()
+    // JSON is UTF-8 whatever its header says, as in `response.json()`.
+    const body =
+      isHtmlContent || mediaType === 'text/plain'
+        ? await readResponseText(response, { html: isHtmlContent })
+        : await response.text()
 
     const titleMatch = isHtmlContent
       ? body.match(/<title[^>]*>([^<]*)<\/title>/i)

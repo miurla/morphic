@@ -14,6 +14,7 @@ import {
   SearXNGSearchResults
 } from '@/lib/types'
 import { filterByDomain, normalizeDomains } from '@/lib/utils/domain-filter'
+import { readResponseText } from '@/lib/utils/response-text'
 import { safeFetch } from '@/lib/utils/safe-fetch'
 
 /**
@@ -609,7 +610,7 @@ async function fetchHtml(url: string): Promise<string> {
 
   try {
     const response = await safeFetch(url, { signal: controller.signal })
-    return await response.text()
+    return await readResponseText(response, { html: true })
   } finally {
     clearTimeout(timeoutId)
   }

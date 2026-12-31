@@ -10,7 +10,10 @@ import { createCitationLabelAllocator } from '@/lib/utils/citation'
 
 const url = 'https://example.com/resource'
 
-async function fetchRegular(body: string, contentType: string) {
+async function fetchRegular(
+  body: string | Uint8Array<ArrayBuffer>,
+  contentType: string
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -139,6 +142,116 @@ describe('regular fetch content types', () => {
     await expect(result).rejects.toThrow(
       'Unsupported content type: application/pdf'
     )
+  })
+})
+
+describe('regular fetch character encodings', () => {
+  const page = (head = '') =>
+    `<html><head>${head}<title>Совы</title></head><body>Ночные птицы</body></html>`
+  const decoded = { title: 'Совы', content: 'Совы Ночные птицы' }
+
+  // Covers А-я only, which windows-1251 keeps in Unicode order from 0xC0.
+  const windows1251 = (text: string) =>
+    Buffer.from(
+      text.replace(/[А-я]/g, char =>
+        String.fromCharCode(char.charCodeAt(0) - 0x410 + 0xc0)
+      ),
+      'latin1'
+    )
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    [
+      'windows-1251 from the header',
+      windows1251(page()),
+      'text/html; charset=windows-1251',
+      decoded
+    ],
+    [
+      'windows-1251 from a meta charset',
+      windows1251(page('<meta charset="windows-1251">')),
+      'text/html',
+      decoded
+    ],
+    [
+      'windows-1251 from a meta http-equiv',
+      windows1251(
+        page(
+          '<meta http-equiv="Content-Type" content="text/html; charset=windows-1251">'
+        )
+      ),
+      'text/html',
+      decoded
+    ],
+    [
+      'Shift_JIS from the header',
+      Buffer.from(
+        '<html><title>\x93\xfa\x96\x7b\x8c\xea</title><body>\x93\xfa\x96\x7b</body></html>',
+        'latin1'
+      ),
+      'text/html; charset=Shift_JIS',
+      { title: '日本語', content: '日本語 日本' }
+    ],
+    [
+      'windows-1251 plain text',
+      windows1251('Ночные птицы'),
+      'text/plain; charset=windows-1251',
+      { content: 'Ночные птицы' }
+    ],
+    [
+      'UTF-16LE from the byte order mark',
+      Buffer.from(`\ufeff${page()}`, 'utf16le'),
+      'text/html',
+      decoded
+    ]
+  ])('decodes %s', async (_, body, contentType, expected) => {
+    const result = await fetchRegular(body, contentType)
+
+    expect(result.value).toMatchObject({ results: [expected] })
+  })
+
+  it.each([
+    ['without a declaration', page(), 'text/html'],
+    [
+      'with an unknown charset label',
+      page(),
+      'text/html; charset=no-such-charset'
+    ],
+    [
+      'when the header contradicts the meta charset',
+      page('<meta charset="windows-1251">'),
+      'text/html; charset=utf-8'
+    ],
+    [
+      'when a meta description mentions a charset',
+      page(
+        '<meta name="description" content="text/html; charset=windows-1251">'
+      ),
+      'text/html'
+    ],
+    [
+      'when a meta charset is commented out',
+      page('<!-- <meta charset="windows-1251"> -->'),
+      'text/html'
+    ]
+  ])('reads a page as UTF-8 %s', async (_, body, contentType) => {
+    const result = await fetchRegular(body, contentType)
+
+    expect(result.value).toMatchObject({ results: [decoded] })
+  })
+
+  it('reads JSON as UTF-8 whatever its header says', async () => {
+    const body = '{"title":"Совы"}'
+    const result = await fetchRegular(
+      body,
+      'application/json; charset=iso-8859-1'
+    )
+
+    expect(result.value).toMatchObject({ results: [{ content: body }] })
   })
 })
 
