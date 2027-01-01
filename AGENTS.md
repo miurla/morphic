@@ -78,7 +78,7 @@ SUPABASE_SECRET_KEY=[your-supabase-secret-key]
    - `/lib/config/` - Model configuration management
    - `/lib/streaming/` - Stream handling for AI responses
    - `/lib/tools/` - Search and retrieval tool implementations
-   - Models configured in `public/config/models.json`
+   - Cloud mode models configured in `config/models/cloud.json`
 
 3. **Database** (`/lib/db`)
    - PostgreSQL database with Drizzle ORM
@@ -158,14 +158,13 @@ Note: Import sorting is handled by ESLint using `eslint-plugin-simple-import-sor
 
 ## Model Configuration
 
-Models are defined in `public/config/models.json` with:
+In cloud mode (`MORPHIC_CLOUD_DEPLOYMENT=true`), the `quick` and `adaptive` models are defined in `config/models/cloud.json` with:
 
 - `id`: Model identifier
-- `provider`: Display name
+- `name`: Model display name
+- `provider`: Provider display name
 - `providerId`: Provider key for API routing
-- `enabled`: Toggle availability
-- `toolCallType`: "native" or "manual" for function calling
-- `toolCallModel`: Optional override for tool calls
+- `providerOptions`: Optional provider-specific settings
 
 ## Database Management
 
