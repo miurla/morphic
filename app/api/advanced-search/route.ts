@@ -73,16 +73,18 @@ async function getCachedResults(
     const client = await initializeRedisClient()
     if (!client) return null
 
-    let cachedData: string | null
+    let cachedResults: SearXNGSearchResults | null
     if (client instanceof Redis) {
-      cachedData = await client.get(cacheKey)
+      // The Upstash client has already parsed the stored JSON
+      cachedResults = await client.get<SearXNGSearchResults>(cacheKey)
     } else {
-      cachedData = await client.get(cacheKey)
+      const cachedData = await client.get(cacheKey)
+      cachedResults = cachedData ? JSON.parse(cachedData) : null
     }
 
-    if (cachedData) {
+    if (cachedResults) {
       console.log(`Cache hit for key: ${cacheKey}`)
-      return JSON.parse(cachedData)
+      return cachedResults
     } else {
       console.log(`Cache miss for key: ${cacheKey}`)
       return null
