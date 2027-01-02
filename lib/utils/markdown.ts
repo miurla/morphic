@@ -33,8 +33,9 @@ export function stripMarkdownText(value: string) {
       match.replace(/```[^\n]*\n?|\n?```/g, ' ')
     )
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Emphasis markers next to a link go with it, as in _Result_[1](url).
+    .replace(/[*_]{0,3}!\[([^\]]*)\]\([^)]+\)[*_]{0,3}/g, '$1')
+    .replace(/[*_]{0,3}\[([^\]]+)\]\([^)]+\)[*_]{0,3}/g, '$1')
     .replace(/^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+\.)[ \t]+))+/gm, '')
     .replace(/^(?:\*[ \t]*){3,}$/gm, '') // thematic break, as in *** *** ***
     .replace(/^ {0,3}#{1,6}(?=[ \t]|$)(.*)$/gm, (_, title: string) =>
