@@ -27,7 +27,7 @@ export class ExaSearchProvider extends BaseSearchProvider {
       results: exaResults.results.map((result: any) => ({
         title: result.title,
         url: result.url,
-        content: result.highlight || result.text
+        content: result.highlights?.join('\n') ?? ''
       })),
       query,
       images: [],
