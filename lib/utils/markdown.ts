@@ -39,7 +39,7 @@ export function stripMarkdownText(value: string) {
     .replace(/^ {0,3}#{1,6}(?=[ \t]|$)(.*)$/gm, (_, title: string) =>
       stripClosingHeadingHashes(title)
     )
-    .replace(/~~|`/g, '')
+    .replace(/~{2,}|`/g, '')
 
   return stripEmphasisMarkers(text).replace(/\s+/g, ' ').trim()
 }
