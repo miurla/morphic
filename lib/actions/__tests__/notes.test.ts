@@ -68,6 +68,22 @@ describe('Note Actions', () => {
     )
   })
 
+  it.each([
+    ['## How `get_user_id` **works**', 'How get_user_id works'],
+    ['# Resize to 1920*1080', 'Resize to 1920*1080'],
+    ['# Why 2 * 3 > 5', 'Why 2 * 3 > 5'],
+    ['# Ready in ~5 minutes', 'Ready in ~5 minutes'],
+    ['~~~\nconst x = 1\n~~~', 'const x = 1'],
+    ['*** *** ***\nResult', 'Result'],
+    ['_Result_[1](https://example.com)', 'Result1']
+  ])('keeps literal characters in the title of %s', async (content, title) => {
+    await saveNote({ content })
+
+    expect(dbActions.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ title, content })
+    )
+  })
+
   it('keeps emphasized hash headings and strips list-prefixed headings without backtracking', async () => {
     await saveNote({ content: '## **#**\n\nShell comments' })
     expect(dbActions.createNote).toHaveBeenCalledWith(
