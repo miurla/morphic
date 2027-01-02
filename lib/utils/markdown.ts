@@ -36,6 +36,7 @@ export function stripMarkdownText(value: string) {
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+\.)[ \t]+))+/gm, '')
+    .replace(/^(?:\*[ \t]*){3,}$/gm, '') // thematic break, as in *** *** ***
     .replace(/^ {0,3}#{1,6}(?=[ \t]|$)(.*)$/gm, (_, title: string) =>
       stripClosingHeadingHashes(title)
     )

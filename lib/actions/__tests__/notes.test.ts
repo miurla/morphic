@@ -73,7 +73,8 @@ describe('Note Actions', () => {
     ['# Resize to 1920*1080', 'Resize to 1920*1080'],
     ['# Why 2 * 3 > 5', 'Why 2 * 3 > 5'],
     ['# Ready in ~5 minutes', 'Ready in ~5 minutes'],
-    ['~~~\nconst x = 1\n~~~', 'const x = 1']
+    ['~~~\nconst x = 1\n~~~', 'const x = 1'],
+    ['*** *** ***\nResult', 'Result']
   ])('keeps literal characters in the title of %s', async (content, title) => {
     await saveNote({ content })
 
